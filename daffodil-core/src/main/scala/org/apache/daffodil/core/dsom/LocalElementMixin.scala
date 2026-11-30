@@ -45,7 +45,9 @@ trait LocalElementMixin extends ParticleMixin with LocalElementGrammarMixin {
       val res = lengthKind match {
         case LengthKind.Explicit => (isFixedLength && (fixedLength > 0))
         case LengthKind.Prefixed => false
-        case LengthKind.Pattern => !isLengthPatternPossiblyZeroLength
+        // DFDL spec 12.3.5: no match is not an error, it means the length is
+        // zero. So any pattern, even one that cannot match "", can be zero length.
+        case LengthKind.Pattern => false
         case LengthKind.Delimited =>
           (pt != PrimType.String && // delimited strings can be zero length
           pt != PrimType.HexBinary) // delimited hexBinary can be zero length
@@ -64,17 +66,6 @@ trait LocalElementMixin extends ParticleMixin with LocalElementGrammarMixin {
       }
       res
     }.value
-
-  /**
-   * True if the lengthPattern can match zero characters. A zero-width construct
-   * such as "(?=FIELD)" fails against an empty string but not against data.
-   */
-  private lazy val isLengthPatternPossiblyZeroLength = {
-    val zeroWidthConstructs =
-      Seq("(?=", "(?!", "(?<=", "(?<!", "^", "$", "\\b", "\\B", "\\A", "\\z", "\\Z", "\\G")
-    zeroWidthConstructs.exists { lengthPattern.contains(_) } ||
-    lengthPattern.r.findFirstIn("").isDefined
-  }
 
   final override def hasKnownRequiredSyntax: Boolean = !couldBeMissing
 

@@ -450,4 +450,67 @@ FIELDx]]></tdml:document>
     </tdml:infoset>
   </tdml:parserTestCase>
 
+  <!--
+    DFDL spec 12.3.5: if a lengthPattern has no match it is not a Processing
+    Error, the length is zero. So a required element with a lengthPattern, even
+    one that cannot match the empty string, can be zero length, and so can a
+    group holding only such an element. This used to break an invariant in the
+    sequence child parse result helper.
+  -->
+  <tdml:defineSchema name="s3" elementFormDefault="unqualified">
+    <xs:include schemaLocation="/org/apache/daffodil/xsd/DFDLGeneralFormat.dfdl.xsd"/>
+    <dfdl:format
+      ref="ex:GeneralFormat"
+      representation="text"
+      encoding="ASCII"
+      lengthKind="delimited"
+      separator=""
+      initiator=""
+      terminator=""
+      separatorPosition="infix"
+      separatorSuppressionPolicy="trailingEmpty"
+      occursCountKind="implicit"
+    />
+
+    <xs:element name="patternNoMatch">
+      <xs:complexType>
+        <xs:sequence dfdl:separator=",">
+          <xs:element name="a" type="xs:string"/>
+          <xs:sequence>
+            <xs:element name="b" type="xs:string"
+                        dfdl:lengthKind="pattern" dfdl:lengthPattern="\s*Z"/>
+          </xs:sequence>
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+  </tdml:defineSchema>
+
+  <tdml:parserTestCase name="patternNoMatch_match" root="patternNoMatch" model="s3"
+    description="control: the pattern matches">
+    <tdml:document><![CDATA[X, Z]]></tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <ex:patternNoMatch><a>X</a><b> Z</b></ex:patternNoMatch>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <tdml:parserTestCase name="patternNoMatch_noData" root="patternNoMatch" model="s3"
+    description="the pattern does not match, so the element and its group are zero length">
+    <tdml:document><![CDATA[X,]]></tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <ex:patternNoMatch><a>X</a><b></b></ex:patternNoMatch>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <tdml:parserTestCase name="patternNoMatch_otherData" root="patternNoMatch" model="s3"
+    description="the pattern does not match the data that follows, so the length is zero and that data is left over">
+    <tdml:document><![CDATA[X,Q]]></tdml:document>
+    <tdml:errors>
+      <tdml:error>Left over data</tdml:error>
+    </tdml:errors>
+  </tdml:parserTestCase>
+
 </tdml:testSuite>
