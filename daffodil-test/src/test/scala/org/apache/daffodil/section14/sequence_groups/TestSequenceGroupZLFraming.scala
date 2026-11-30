@@ -73,4 +73,10 @@ class TestSequenceGroupZLFraming extends TdmlTests {
   // A lengthKind 'pattern' element can match zero characters through a lookahead.
   @Test def lookaheadPattern_skipsText = test
   @Test def lookaheadPattern_zeroLength = test
+
+  // DFDL spec 12.3.5. A lengthPattern with no match means length zero, even
+  // for a pattern that cannot match the empty string.
+  @Test def patternNoMatch_match = test
+  @Test def patternNoMatch_noData = test
+  @Test def patternNoMatch_otherData = test
 }
