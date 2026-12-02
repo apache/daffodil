@@ -18,6 +18,7 @@
 package org.apache.daffodil.core.dsom
 
 import scala.xml.Node
+import scala.xml.TopScope
 
 import org.apache.daffodil.lib.xml.*
 import org.apache.daffodil.runtime1.dpath.NodeInfo
@@ -102,5 +103,34 @@ abstract class AbstractElementRef(xmlArg: Node, parentArg: SchemaComponent, posi
   override protected lazy val diagnosticDebugNameImpl = "element reference " + refQName
 
   override def typeDef = referencedElement.typeDef
+
+}
+
+/**
+ * The quasi element for the terminating occurrence of an array with
+ * dfdl:occursCountKind='stopValue', for the case where the array element is an element
+ * reference.
+ *
+ * This is the same element reference as the array itself, but with minOccurs/maxOccurs of
+ * 1 so that the terminating occurrence is a single occurrence, and marked as a quasi
+ * element so that unparsing it consumes no infoset events. The name of an element
+ * reference comes from its ref attribute and cannot be changed, so this quasi element has
+ * the same name as the array element; it is never added to the infoset, so the duplicate
+ * name only affects diagnostics. See ParticleMixin.stopValueElementDecl.
+ */
+object StopValueQuasiElementRef {
+  def apply(xml: Node, lexicalParent: SchemaComponent) = {
+    val sv = new StopValueQuasiElementRef(xml, lexicalParent)
+    sv.initialize()
+    sv
+  }
+}
+
+class StopValueQuasiElementRef private (xml: Node, lexicalParent: SchemaComponent)
+  extends AbstractElementRef(xml, lexicalParent, -1) {
+
+  override lazy val minimizedScope = TopScope
+
+  override def isQuasiElement = true
 
 }

@@ -20,8 +20,10 @@ import org.apache.daffodil.lib.exceptions.Assert
 import org.apache.daffodil.lib.schema.annotation.props.SeparatorSuppressionPolicy
 import org.apache.daffodil.lib.schema.annotation.props.gen.OccursCountKind
 import org.apache.daffodil.lib.schema.annotation.props.gen.SeparatorPosition
+import org.apache.daffodil.lib.util.Maybe
 import org.apache.daffodil.runtime1.infoset.DISimple
 import org.apache.daffodil.runtime1.infoset.DataValue.DataValuePrimitive
+import org.apache.daffodil.runtime1.infoset.Infoset
 import org.apache.daffodil.runtime1.processors.ElementRuntimeData
 import org.apache.daffodil.runtime1.processors.SequenceRuntimeData
 import org.apache.daffodil.runtime1.processors.TermRuntimeData
@@ -33,7 +35,7 @@ import org.apache.daffodil.runtime1.processors.unparsers.*
  * Marks the sequence child unparsers for arrays with dfdl:occursCountKind='stopValue'.
  *
  * After the infoset occurrences, such an array is followed in the data by one
- * synthesized terminating occurrence: it consumes data (the first dfdl:occursStopValue,
+ * synthesized terminating occurrence: it produces data (the first dfdl:occursStopValue,
  * which parses back as terminating on any of the stop values) but is not in the
  * infoset, so it has no infoset events.
  */
@@ -46,65 +48,94 @@ trait StopValueMixin { this: Unparser =>
   def stopValues: Seq[DataValuePrimitive]
 
   /**
+   * Runtime data of the quasi element used for the terminating occurrence, which is a copy
+   * of this array element's declaration as a single occurrence. Because it is marked as a
+   * quasi element, unparsing it consumes no infoset events, just like the quasi elements
+   * used for dfdlx:repType and dfdl:lengthKind='prefixed'.
+   *
+   * See ParticleMixin.stopValueElementDecl.
+   */
+  def stopValueErd: ElementRuntimeData
+
+  /**
+   * The unparser of the quasi element for the terminating occurrence, which produces the
+   * same data as any other occurrence of this array element.
+   */
+  def stopValueUnparser: Unparser
+
+  /**
    * Value of the terminating occurrence; DFDL 1.0 section 16.1.5 uses the first of the
    * stop values when there is more than one.
    */
   final def stopValue: DataValuePrimitive = stopValues.head
 
   /**
-   * Creates the infoset element for the terminating occurrence and records it on the
-   * state, where the element unparser picks it up instead of consuming infoset events.
-   * Must be called immediately before unparsing that occurrence. The element is
-   * returned so callers can do zero-length (separator suppression) detection on it.
+   * Unparses the synthesized terminating occurrence: body runs with the terminating
+   * occurrence as the current infoset node, and so can do zero-length (separator
+   * suppression) detection on it.
+   *
+   * The terminating occurrence is not part of the infoset and has no infoset events, so,
+   * following the pattern used for quasi elements (see RepTypeUnparsers), it is created
+   * here and never added to the infoset; it is unparsed by stopValueUnparser, which skips
+   * consuming events because its runtime data is that of a quasi element.
    */
-  final def prepareStopValue(state: UState): DISimple = {
-    val elem = new DISimple(erd)
+  final def withStopValueOccurrence(state: UState)(body: DISimple => Unit): Unit = {
+    // the terminating occurrence really is handled by a quasi element of its own, which is
+    // not the element declaration of the array itself
+    Assert.invariant(stopValueErd.isQuasiElement)
+    Assert.invariant(stopValueErd ne erd)
+    val elem = Infoset.newElement(stopValueErd).asInstanceOf[DISimple]
     elem.setDataValue(stopValue)
-    state.setStopValue(elem)
-    elem
-  }
-
-  /**
-   * Captures the pending infoset occurrence of this element before it is unparsed, for
-   * the check that no stop value appears in the infoset (DFDL 1.0 section 16.1.5).
-   * Returns None when this unparse call is for the synthesized terminating occurrence.
-   */
-  final def maybeStopValueInfosetOccurrence(state: UState): Option[DISimple] = {
-    if (state.maybeStopValue.isDefined)
-      None // this unparse call is for the synthesized terminating occurrence
-    else if (!state.inspect)
-      None
-    else {
-      val ev = state.inspectAccessor
-      if (ev.isStart && ev.info.isSimpleElement && (ev.erd eq erd)) Some(ev.info.asSimple)
-      else None
+    // although the terminating occurrence is not part of the infoset, all elements are
+    // required to have a parent; it is set to the same parent as the real occurrences
+    // (this is the same invariant quasi elements maintain, see RepTypeUnparsers)
+    elem.setParent(state.currentInfosetNode.asComplex)
+    state.currentInfosetNodeStack.push(Maybe(elem))
+    try {
+      body(elem)
+      // the quasi element unparser does not evaluate suspensions (see the quasi element
+      // path of RegularElementUnparserStartEndStrategy), but the terminating occurrence is
+      // a complete occurrence, so any suspensions it created are evaluated here
+      state.asInstanceOf[UStateMain].evalSuspensions(isFinal = false)
+    } finally {
+      state.currentInfosetNodeStack.pop
     }
   }
 
   /**
-   * Completes the check started by maybeStopValueInfosetOccurrence, once the element's
-   * data value is set. A stop value in the infoset would not reparse, so it is a
-   * processing error.
+   * Unparses one occurrence of this array that is part of the infoset, checking afterwards
+   * that it did not have one of the stop values. The synthesized terminating occurrence is
+   * never unparsed this way; it is unparsed by stopValueUnparser.
    */
-  final def checkStopValueInInfoset(state: UState, maybeElem: Option[DISimple]): Unit = {
-    maybeElem.foreach { elem =>
-      if (!elem.isNilled && elem.hasValue) {
-        val dataValue = elem.dataValue.getAnyRef
-        if (stopValues.exists { sv => stopValueMatch(dataValue, sv.getAnyRef) }) {
-          UE(
-            state,
-            "Found stop value '%s' in the infoset for array element %s. Occurrences of a dfdl:occursCountKind='stopValue' array must not have a value equal to one of the dfdl:occursStopValue values; the terminating occurrence is added automatically when unparsing.",
-            elem.dataValue.getAnyRef,
-            erd.namedQName.toExtendedSyntax
-          )
-        }
-      }
+  final def withStopValueInfosetOccurrence(state: UState)(body: => Unit): Unit = {
+    val ev = state.inspectAccessor
+    Assert.invariant(ev.isStart && ev.info.isSimpleElement && (ev.erd eq erd))
+    val occurrence = ev.info.asSimple
+    body
+    checkStopValueInInfoset(state, occurrence)
+  }
+
+  /**
+   * Checks an infoset occurrence of this element, once its data value is set, that it is
+   * not equal to one of the stop values (DFDL 1.0 section 16.1.5). Such an occurrence
+   * would not reparse, so it is a processing error.
+   */
+  final def checkStopValueInInfoset(state: UState, elem: DISimple): Unit = {
+    // the element must have a value; it is a simple element (complex types are an
+    // SDE) and nillable elements are an SDE for occursCountKind='stopValue'
+    val dataValue = elem.dataValue.getAnyRef
+    if (stopValues.exists { sv => stopValueMatch(dataValue, sv.getAnyRef) }) {
+      UE(
+        state,
+        "Stop value '%s' cannot appear in the infoset. Occurrences of a dfdl:occursCountKind='stopValue' array must not have a value equal to one of the dfdl:occursStopValue values; the terminating occurrence is added automatically when unparsing.",
+        dataValue
+      )
     }
   }
 
   private def stopValueMatch(data: AnyRef, stopValue: AnyRef): Boolean = {
     (data, stopValue) match {
-      // byte arrays (e.g. xs:hexBinary, xs:base64Binary) compare by reference with ==,
+      // byte arrays (e.g. xs:hexBinary) compare by reference with ==,
       // so compare their contents explicitly.
       case (a: Array[Byte], b: Array[Byte]) => java.util.Arrays.equals(a, b)
       case _ => data == stopValue
@@ -121,18 +152,21 @@ class RepOrderedStopValueSequenceChildUnparser(
   childUnparser: Unparser,
   srd: SequenceRuntimeData,
   erd: ElementRuntimeData,
-  override val stopValues: Seq[DataValuePrimitive]
+  override val stopValues: Seq[DataValuePrimitive],
+  override val stopValueErd: ElementRuntimeData,
+  override val stopValueUnparser: Unparser
 ) extends RepeatingChildUnparser(childUnparser, srd, erd)
   with Unseparated
   with StopValueMixin {
 
+  // the unparser of the quasi element for the terminating occurrence must be initialized
+  // along with the rest of the processors
+  override def childProcessors = super.childProcessors :+ stopValueUnparser
+
   override def checkArrayPosAgainstMaxOccurs(state: UState): Boolean = true
 
-  override def unparse(state: UState): Unit = {
-    val maybeOccurrence = maybeStopValueInfosetOccurrence(state)
-    super.unparse(state)
-    checkStopValueInInfoset(state, maybeOccurrence)
-  }
+  override def unparse(state: UState): Unit =
+    withStopValueInfosetOccurrence(state) { super.unparse(state) }
 }
 
 /**
@@ -150,7 +184,9 @@ class RepOrderedStopValueSeparatedSequenceChildUnparser(
   isKnownStaticallyNotToSuppressSeparator: Boolean,
   isPositional: Boolean,
   isDeclaredLast: Boolean,
-  override val stopValues: Seq[DataValuePrimitive]
+  override val stopValues: Seq[DataValuePrimitive],
+  override val stopValueErd: ElementRuntimeData,
+  override val stopValueUnparser: Unparser
 ) extends RepOrderedSeparatedSequenceChildUnparser(
     childUnparser,
     srd,
@@ -166,11 +202,11 @@ class RepOrderedStopValueSeparatedSequenceChildUnparser(
   )
   with StopValueMixin {
 
-  override def unparse(state: UState): Unit = {
-    val maybeOccurrence = maybeStopValueInfosetOccurrence(state)
-    super.unparse(state)
-    checkStopValueInInfoset(state, maybeOccurrence)
-  }
+  // see RepOrderedStopValueSequenceChildUnparser
+  override def childProcessors = super.childProcessors :+ stopValueUnparser
+
+  override def unparse(state: UState): Unit =
+    withStopValueInfosetOccurrence(state) { super.unparse(state) }
 }
 
 /**

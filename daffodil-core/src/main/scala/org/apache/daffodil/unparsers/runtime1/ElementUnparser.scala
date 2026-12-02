@@ -403,26 +403,17 @@ sealed trait RegularElementUnparserStartEndStrategy extends ElementUnparserStart
    */
   final override protected def unparseBegin(state: UState): Unit = {
     if (erd.isQuasiElement) {
-      // Quasi elements are used for RepType and PrefixedLength, and have no corresponding
-      // events in the infoset inputter. The parent parser will push a DIElement for us to
-      // consume containing the logical value, so we do not need to do so here
+      // Quasi elements are used for RepType, PrefixedLength, and the terminating
+      // occurrence of an occursCountKind='stopValue' array, and have no corresponding
+      // events in the infoset inputter. The parent unparser pushes the DIElement for us to
+      // consume containing the value, so we do not need to do so here
       Assert.invariant(state.currentInfosetNode.isSimple)
       Assert.invariant(state.currentInfosetNode.asSimple.erd eq erd)
       ()
     } else {
       // get the DIElem for this element, which is in the infoset once it is returned
       val newElem =
-        if (!state.withinHiddenNest && state.maybeStopValue.isDefined) {
-          // The synthesized terminating occurrence of an occursCountKind='stopValue'
-          // array. The array unparser created it because there are no infoset events for
-          // it; it joins the infoset like any other occurrence so the rest of this
-          // unparser (lengths, alignment, encoders) works unchanged, and unparseEnd
-          // below skips its end element event.
-          val termElem = state.maybeStopValue.get
-          Assert.invariant(termElem.erd eq erd)
-          state.attachElement(termElem)
-          termElem
-        } else if (!state.withinHiddenNest) {
+        if (!state.withinHiddenNest) {
           // Elements in a hidden context are not in the infoset, so we will never get an event
           // for them. Only try to consume start events for non-hidden elements
           val event = state.advanceOrError
@@ -455,21 +446,16 @@ sealed trait RegularElementUnparserStartEndStrategy extends ElementUnparserStart
    */
   final override protected def unparseEnd(state: UState): Unit = {
     if (erd.isQuasiElement) {
-      // Quasi elements are used for TypeValueCalc, and have no corresponding events in the infoset inputter
-      // The parent parser will handle pushing and poping the Infoset, so we do not need to do anything here.
+      // Quasi elements are used for RepType, PrefixedLength, and the terminating
+      // occurrence of an occursCountKind='stopValue' array, and have no corresponding events
+      // in the infoset inputter. The parent unparser handles pushing and poping the Infoset,
+      // so we do not need to do anything here. A quasi element is not a child of the infoset
+      // element that encloses it, so it does not move over a child position either.
       Assert.invariant(state.currentInfosetNode.isSimple)
       Assert.invariant(state.currentInfosetNode.asSimple.erd eq erd)
       ()
     } else {
-      if (state.maybeStopValue.isDefined) {
-        // Terminating occurrence of an occursCountKind='stopValue' array.
-        // It had no infoset start element event (see unparseBegin), so there is no end
-        // element event to consume either. Clear the pending terminator now that the
-        // occurrence has been fully unparsed.
-        val termElem = state.maybeStopValue.get
-        Assert.invariant(termElem.erd eq erd)
-        state.clearStopValue()
-      } else if (!state.withinHiddenNest) {
+      if (!state.withinHiddenNest) {
         // Hidden elements are not in the infoset, so we will never get an event
         // for them. Only try to consume end events for non-hidden elements
         val event = state.advanceOrError

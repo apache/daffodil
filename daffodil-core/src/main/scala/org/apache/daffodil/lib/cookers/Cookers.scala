@@ -106,7 +106,8 @@ object ChoiceBranchKeyCooker
 
 object RepValueCooker extends ListOfStringLiteralNonEmptyNoCharClassEntitiesNoByteEntities()
 
-object OccursStopValueCooker extends NonEmptyListOfStringLiteral("occursStopValue", false)
+object OccursStopValueCooker
+  extends NonEmptyListOfStringLiteralCharClass_ES_WithByteEntities("occursStopValue")
 
 object UpperCaseTokenCooker extends UpperCaseToken
 

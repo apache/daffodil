@@ -131,9 +131,14 @@ class OrderedSeparatedSequenceUnparser(
 
   /**
    * Unparses one occurrence with associated separator (non-suppressable).
+   *
+   * The occurrence is unparsed by occurrenceUnparser, which is normally the sequence child
+   * unparser itself. It differs for the synthesized terminating occurrence of an
+   * occursCountKind='stopValue' array, which is a quasi element with no infoset events and
+   * so is unparsed by its own unparser (see StopValueMixin).
    */
   protected def unparseOne(
-    unparser: SequenceChildUnparser,
+    occurrenceUnparser: Unparser,
     trd: TermRuntimeData,
     state: UState
   ): Unit = {
@@ -142,22 +147,22 @@ class OrderedSeparatedSequenceUnparser(
       spos match {
         case Prefix => {
           unparseJustSeparator(state)
-          unparser.unparse1(state)
+          occurrenceUnparser.unparse1(state)
         }
         case Infix => {
           if (state.groupPos > 1) {
             unparseJustSeparator(state)
           }
-          unparser.unparse1(state)
+          occurrenceUnparser.unparse1(state)
         }
         case Postfix => {
-          unparser.unparse1(state)
+          occurrenceUnparser.unparse1(state)
           unparseJustSeparator(state)
         }
       }
     } else {
       Assert.invariant(!trd.isRepresented)
-      unparser.unparse1(state)
+      occurrenceUnparser.unparse1(state)
     }
   }
 
@@ -175,11 +180,14 @@ class OrderedSeparatedSequenceUnparser(
       case su: StopValueMixin => {
         if (su.erd.isArray && state.dataProc.isDefined)
           state.dataProc.get.beforeRepetition(state, this)
-        su.prepareStopValue(state)
-        unparseOne(su, su.erd, state)
-        state.moveOverOneArrayIterationIndexOnly()
-        state.moveOverOneOccursIndexOnly()
-        state.moveOverOneGroupIndexOnly() // the terminating occurrence occupies a slot
+        su.withStopValueOccurrence(state) { _ =>
+          unparseOne(su.stopValueUnparser, su.erd, state)
+        }
+        // the terminating occurrence occupies a group slot for separator purposes, but
+        // it is not an occurrence of the array, so the array iteration and occurs
+        // indexes are not moved over it; checks against maxOccurs would otherwise count
+        // it as an extra occurrence
+        state.moveOverOneGroupIndexOnly()
         if (su.erd.isArray && state.dataProc.isDefined)
           state.dataProc.get.afterRepetition(state, this)
       }
@@ -202,23 +210,23 @@ class OrderedSeparatedSequenceUnparser(
       case su: StopValueMixin => {
         if (su.erd.isArray && state.dataProc.isDefined)
           state.dataProc.get.beforeRepetition(state, this)
-        val termElem = su.prepareStopValue(state)
-        val isKnownNonZeroLength =
-          su.isKnownStaticallyNotToSuppressSeparator ||
-            su.zeroLengthDetector.isKnownNonZeroLength(termElem)
-        if (isKnownNonZeroLength) {
-          unparseOne(su, su.erd, state)
-        } else {
-          unparseOneWithSuppression(
-            su,
-            su.erd,
-            state,
-            trailingSuspendedOps,
-            onlySeparatorFlag = false
-          )
+        su.withStopValueOccurrence(state) { termElem =>
+          val isKnownNonZeroLength =
+            su.isKnownStaticallyNotToSuppressSeparator ||
+              su.zeroLengthDetector.isKnownNonZeroLength(termElem)
+          if (isKnownNonZeroLength) {
+            unparseOne(su.stopValueUnparser, su.erd, state)
+          } else {
+            unparseOneWithSuppression(
+              su.stopValueUnparser,
+              su.erd,
+              state,
+              trailingSuspendedOps,
+              onlySeparatorFlag = false
+            )
+          }
         }
-        state.moveOverOneArrayIterationIndexOnly()
-        state.moveOverOneOccursIndexOnly()
+        // see unparseStopValueIfNeeded for why only the group index is moved over
         state.moveOverOneGroupIndexOnly()
         if (su.erd.isArray && state.dataProc.isDefined)
           state.dataProc.get.afterRepetition(state, this)
@@ -291,8 +299,12 @@ class OrderedSeparatedSequenceUnparser(
     }
   }
 
+  /**
+   * Like unparseOne, but with a suppressable separator. As there, the occurrence is
+   * unparsed by occurrenceUnparser, which is normally the sequence child unparser itself.
+   */
   private def unparseOneWithSuppression(
-    unparser: SequenceChildUnparser,
+    occurrenceUnparser: Unparser,
     trd: TermRuntimeData,
     state: UState,
     trailingSuspendedOps: Buffer[SuppressableSeparatorUnparserSuspendableOperation],
@@ -314,7 +326,7 @@ class OrderedSeparatedSequenceUnparser(
 
     if ((spos eq Infix) && state.groupPos == 1) {
       // no separator possible; hence, no suppression
-      if (doUnparseChild) unparser.unparse1(state)
+      if (doUnparseChild) occurrenceUnparser.unparse1(state)
     } else {
       val suspendableOp =
         new SuppressableSeparatorUnparserSuspendableOperation(sepMtaAlignmentMaybe, sep, trd)
@@ -324,7 +336,7 @@ class OrderedSeparatedSequenceUnparser(
       spos match {
         case Prefix | Infix => {
           suppressableSep.unparse1(state)
-          if (doUnparseChild) unparser.unparse1(state)
+          if (doUnparseChild) occurrenceUnparser.unparse1(state)
           ssp match {
             case AnyEmpty => {
               suspendableOp.captureStateAtEndOfPotentiallyZeroLengthRegionFollowingTheSeparator(
@@ -341,7 +353,7 @@ class OrderedSeparatedSequenceUnparser(
           ssp match {
             case AnyEmpty => {
               suspendableOp.captureDOSForStartOfSeparatedRegionBeforePostfixSeparator(state)
-              if (doUnparseChild) unparser.unparse1(state)
+              if (doUnparseChild) occurrenceUnparser.unparse1(state)
               suspendableOp.captureDOSForEndOfSeparatedRegionBeforePostfixSeparator(state)
               suppressableSep.unparse1(state)
               suspendableOp.captureStateAtEndOfPotentiallyZeroLengthRegionFollowingTheSeparator(
@@ -350,7 +362,7 @@ class OrderedSeparatedSequenceUnparser(
             }
             case TrailingEmpty | TrailingEmptyStrict => {
               suspendableOp.captureDOSForStartOfSeparatedRegionBeforePostfixSeparator(state)
-              if (doUnparseChild) unparser.unparse1(state)
+              if (doUnparseChild) occurrenceUnparser.unparse1(state)
               suspendableOp.captureDOSForEndOfSeparatedRegionBeforePostfixSeparator(state)
               suppressableSep.unparse1(state)
               trailingSuspendedOps += suspendableOp

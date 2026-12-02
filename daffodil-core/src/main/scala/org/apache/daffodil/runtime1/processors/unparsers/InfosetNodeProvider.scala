@@ -68,7 +68,7 @@ trait InfosetNodeProvider { self: InfosetTreeState =>
     e
   }
 
-  override def attachElement(newElem: DIElement): Unit = {
+  protected def attachElement(newElem: DIElement): Unit = {
     val parentNodeMaybe = currentInfosetNodeMaybe
     if (parentNodeMaybe.isDefined) {
       val parentComplex = parentNodeMaybe.get.asComplex

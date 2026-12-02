@@ -74,6 +74,28 @@ object PrefixLengthQuasiElementDecl {
 class PrefixLengthQuasiElementDecl private (xml: Node, lexicalParent: SchemaComponent)
   extends QuasiElementDeclBase(xml, lexicalParent) {}
 
+/**
+ * The quasi element for the terminating occurrence of an array with
+ * dfdl:occursCountKind='stopValue', for the case where the array element is a local
+ * element declaration.
+ *
+ * Unlike PrefixLengthQuasiElementDecl and RepTypeQuasiElementDecl, which are created from
+ * a global simple type definition, this one is created from a copy of the array element's
+ * own declaration (with minOccurs/maxOccurs of 1) so that the terminating occurrence is
+ * represented exactly like any other occurrence of the array. See
+ * ParticleMixin.stopValueElementDecl.
+ */
+object StopValueQuasiElementDecl {
+  def apply(xml: Node, lexicalParent: SchemaComponent) = {
+    val sv = new StopValueQuasiElementDecl(xml, lexicalParent)
+    sv.initialize()
+    sv
+  }
+}
+
+class StopValueQuasiElementDecl private (xml: Node, lexicalParent: SchemaComponent)
+  extends QuasiElementDeclBase(xml, lexicalParent) {}
+
 object RepTypeQuasiElementDecl {
   def apply(xml: Node, lexicalParent: SchemaComponent) = {
     val rt = new RepTypeQuasiElementDecl(xml, lexicalParent)

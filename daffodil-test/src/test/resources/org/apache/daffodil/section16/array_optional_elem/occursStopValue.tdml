@@ -25,9 +25,381 @@
   xmlns:ex="http://example.com"
   defaultRoundTrip="false">
 
+  <tdml:defineSchema name="occursStopValue">
+    <xs:include schemaLocation="/org/apache/daffodil/xsd/DFDLGeneralFormat.dfdl.xsd" />
+
+    <dfdl:format ref="ex:GeneralFormat" encoding="US-ASCII"
+      representation="text" textNumberRep="standard"
+      occursCountKind="implicit" separator="" initiator=""
+      terminator="" ignoreCase="no" />
+
+    <!--
+      Unseparated array of fixed-width strings, terminated by the stop
+      value "zz", followed by a two character element.
+    -->
+    <xs:element name="svStringRoot">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:element name="item" type="xs:string" minOccurs="0"
+            maxOccurs="unbounded" dfdl:lengthKind="explicit" dfdl:length="2"
+            dfdl:occursCountKind="stopValue" dfdl:occursStopValue="zz" />
+          <xs:element name="after" type="xs:string" dfdl:lengthKind="explicit"
+            dfdl:length="2" />
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+
+    <!--
+      Multiple stop values. Either "zz" or "yy" terminates the occurrences.
+    -->
+    <xs:element name="svMultiRoot">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:element name="item" type="xs:string" minOccurs="0"
+            maxOccurs="unbounded" dfdl:lengthKind="explicit" dfdl:length="2"
+            dfdl:occursCountKind="stopValue" dfdl:occursStopValue="zz yy" />
+          <xs:element name="after" type="xs:string" dfdl:lengthKind="explicit"
+            dfdl:length="2" />
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+
+    <!--
+      Comparison is by value, not by the raw text of the data. The data
+      "00010" is the integer ten, which matches the stop value 10.
+    -->
+    <xs:element name="svIntRoot">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:element name="item" type="xs:int" minOccurs="0"
+            maxOccurs="unbounded" dfdl:lengthKind="explicit" dfdl:length="5"
+            dfdl:textNumberPattern="00000"
+            dfdl:occursCountKind="stopValue" dfdl:occursStopValue="10" />
+          <xs:element name="after" type="xs:int" dfdl:lengthKind="explicit"
+            dfdl:length="5" dfdl:textNumberPattern="00000" />
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+
+    <!--
+      Binary numbers, stop value zero.
+    -->
+    <xs:element name="svBinaryRoot">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:element name="item" type="xs:int" minOccurs="0"
+            maxOccurs="unbounded" dfdl:representation="binary"
+            dfdl:lengthKind="implicit" dfdl:occursCountKind="stopValue"
+            dfdl:occursStopValue="0" />
+          <xs:element name="after" type="xs:int" dfdl:representation="binary"
+            dfdl:lengthKind="implicit" />
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+
+    <!--
+      Fixed-width items in a separated sequence, stop value "99". The array
+      is in its own separated sub-sequence so that the data following the
+      terminating stop value occurrence is unambiguous.
+    -->
+    <xs:element name="svSeparatedRoot">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:sequence dfdl:separator="," dfdl:separatorPosition="infix">
+            <xs:element name="item" type="xs:string" minOccurs="0"
+              maxOccurs="unbounded" dfdl:lengthKind="explicit"
+              dfdl:length="2" dfdl:occursCountKind="stopValue"
+              dfdl:occursStopValue="99" />
+          </xs:sequence>
+          <xs:element name="after" type="xs:string" dfdl:lengthKind="explicit"
+            dfdl:length="4" />
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+
+    <!--
+      Stop value array that ends the containing sequence. The occurrences
+      end because the data ended, without ever finding the stop value.
+    -->
+    <xs:element name="svEndOfDataRoot">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:element name="item" type="xs:string" minOccurs="0"
+            maxOccurs="unbounded" dfdl:lengthKind="explicit" dfdl:length="2"
+            dfdl:occursCountKind="stopValue" dfdl:occursStopValue="zz" />
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+
+    <!--
+      Validation error case: a stopValue array whose occurrences are bounded by
+      maxOccurs="2". The stop value still determines where the occurrences end, but
+      Daffodil (schema consistency) validation reports an error when the data contains
+      more occurrences than maxOccurs allows.
+    -->
+    <xs:element name="svMaxOccursRoot">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:element name="item" type="xs:string" minOccurs="0"
+            maxOccurs="2" dfdl:lengthKind="explicit" dfdl:length="2"
+            dfdl:occursCountKind="stopValue" dfdl:occursStopValue="zz" />
+          <xs:element name="after" type="xs:string" dfdl:lengthKind="explicit"
+            dfdl:length="2" />
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+
+    <!--
+      Delimited length stopValue array in a postfix separated sequence. Note
+      that with a delimiter-terminated array and infix or prefix separators a
+      separator following the terminating occurrence cannot be attributed
+      unambiguously (it ends up as data for whatever follows, see BB.tdml
+      BB000), and without such a separator the terminating value itself cannot
+      be delimited, so only the postfix case is tested here.
+    -->
+    <xs:element name="svDelimPostfixRoot">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:sequence dfdl:separator="," dfdl:separatorPosition="postfix">
+            <xs:element name="item" type="xs:string" minOccurs="0"
+              maxOccurs="unbounded" dfdl:lengthKind="delimited"
+              dfdl:occursCountKind="stopValue" dfdl:occursStopValue="zz" />
+          </xs:sequence>
+          <xs:element name="after" type="xs:string"
+            dfdl:lengthKind="delimited" />
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+
+    <!--
+      Stop value %ES; (empty string) ends an array of delimited things when
+      an empty value is found. Truly zero-length fields are treated as absent
+      rather than as empty strings, so the quoted initiator/terminator make
+      the empty representation non-zero-length (emptyElementParsePolicy
+      treatAsEmpty), and separators must not be suppressed so the empty
+      terminating occurrence keeps its separator.
+    -->
+    <xs:element name="svESRoot">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:sequence dfdl:separator="," dfdl:separatorPosition="postfix"
+            dfdl:separatorSuppressionPolicy="never">
+            <xs:element name="item" type="xs:string" minOccurs="0"
+              maxOccurs="unbounded" dfdl:lengthKind="delimited"
+              dfdl:initiator='"' dfdl:terminator='"'
+              dfdl:emptyElementParsePolicy="treatAsEmpty"
+              dfdl:occursCountKind="stopValue"
+              dfdl:occursStopValue="%ES;" />
+          </xs:sequence>
+          <xs:element name="after" type="xs:string"
+            dfdl:lengthKind="delimited" />
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+
+    <!--
+      Stop value built from byte entities, which resolve to actual
+      characters and so are allowed (this is the same as "zz").
+    -->
+    <xs:element name="svEntitiesRoot">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:element name="item" type="xs:string" minOccurs="0"
+            maxOccurs="unbounded" dfdl:lengthKind="explicit" dfdl:length="2"
+            dfdl:occursCountKind="stopValue"
+            dfdl:occursStopValue="%#r7A;%#r7A;" />
+          <xs:element name="after" type="xs:string" dfdl:lengthKind="explicit"
+            dfdl:length="2" />
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+
+    <!--
+      Error cases follow
+    -->
+
+    <!-- stop value containing a character class entity: SDE -->
+    <xs:element name="errNLStopValueRoot">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:element name="item" type="xs:string" minOccurs="0"
+            maxOccurs="unbounded" dfdl:lengthKind="explicit" dfdl:length="2"
+            dfdl:occursCountKind="stopValue"
+            dfdl:occursStopValue="a%NL;" />
+          <xs:element name="after" type="xs:string" dfdl:lengthKind="explicit"
+            dfdl:length="2" />
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+
+    <xs:element name="errWSPStopValueRoot">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:element name="item" type="xs:string" minOccurs="0"
+            maxOccurs="unbounded" dfdl:lengthKind="explicit" dfdl:length="2"
+            dfdl:occursCountKind="stopValue"
+            dfdl:occursStopValue="%WSP+;" />
+          <xs:element name="after" type="xs:string" dfdl:lengthKind="explicit"
+            dfdl:length="2" />
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+
+    <!-- stopValue with no occursStopValue property defined -->
+    <xs:element name="errNoStopValueRoot">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:element name="item" type="xs:string" minOccurs="0"
+            maxOccurs="unbounded" dfdl:lengthKind="explicit" dfdl:length="2"
+            dfdl:occursCountKind="stopValue" />
+          <xs:element name="after" type="xs:string" dfdl:lengthKind="explicit"
+            dfdl:length="2" />
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+
+    <!-- stopValue with an empty occursStopValue property -->
+    <xs:element name="errEmptyStopValueRoot">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:element name="item" type="xs:string" minOccurs="0"
+            maxOccurs="unbounded" dfdl:lengthKind="explicit" dfdl:length="2"
+            dfdl:occursCountKind="stopValue" dfdl:occursStopValue="" />
+          <xs:element name="after" type="xs:string" dfdl:lengthKind="explicit"
+            dfdl:length="2" />
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+
+    <!-- stopValue that is not a valid value of the element's simple type -->
+    <xs:element name="errInvalidStopValueRoot">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:element name="item" type="xs:int" minOccurs="0"
+            maxOccurs="unbounded" dfdl:lengthKind="explicit" dfdl:length="2"
+            dfdl:occursCountKind="stopValue" dfdl:occursStopValue="abc" />
+          <xs:element name="after" type="xs:int" dfdl:lengthKind="explicit"
+            dfdl:length="2" />
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+
+    <!-- Second stop value in the list is not a valid value of the element's simple
+         type ("any of the stop values" per DFDL 1.0 section 16.1.5) -->
+    <xs:element name="errSecondStopValueRoot">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:element name="item" type="xs:int" minOccurs="0"
+            maxOccurs="unbounded" dfdl:lengthKind="explicit" dfdl:length="2"
+            dfdl:occursCountKind="stopValue" dfdl:occursStopValue="10 xx" />
+          <xs:element name="after" type="xs:int" dfdl:lengthKind="explicit"
+            dfdl:length="2" />
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+
+    <!-- Stop value that is not a valid value of a binary simple type (hexBinary) -->
+    <xs:element name="errHexStopValueRoot">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:element name="item" type="xs:hexBinary" minOccurs="0"
+            maxOccurs="unbounded" dfdl:lengthKind="explicit" dfdl:length="2"
+            dfdl:occursCountKind="stopValue" dfdl:occursStopValue="zz" />
+          <xs:element name="after" type="xs:hexBinary" dfdl:lengthKind="explicit"
+            dfdl:length="2" />
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+
+    <!-- stopValue on a complexType element -->
+    <xs:element name="errComplexStopValueRoot">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:element name="item" minOccurs="0" maxOccurs="unbounded"
+            dfdl:occursCountKind="stopValue" dfdl:occursStopValue="zz">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="a" type="xs:string" dfdl:lengthKind="explicit"
+                  dfdl:length="2" />
+              </xs:sequence>
+            </xs:complexType>
+          </xs:element>
+          <xs:element name="after" type="xs:string" dfdl:lengthKind="explicit"
+            dfdl:length="2" />
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+
+    <!-- stopValue on a nillable element -->
+    <xs:element name="errNillableStopValueRoot">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:element name="item" type="xs:string" minOccurs="0"
+            maxOccurs="unbounded" nillable="true" dfdl:lengthKind="explicit"
+            dfdl:length="2" dfdl:occursCountKind="stopValue"
+            dfdl:occursStopValue="zz" />
+          <xs:element name="after" type="xs:string" dfdl:lengthKind="explicit"
+            dfdl:length="2" />
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+
+    <!-- stopValue inside an unordered sequence -->
+    <xs:element name="errUnorderedStopValueRoot">
+      <xs:complexType>
+        <xs:sequence dfdl:sequenceKind="unordered">
+          <xs:element name="item" type="xs:string" minOccurs="0"
+            maxOccurs="unbounded" dfdl:lengthKind="explicit" dfdl:length="2"
+            dfdl:occursCountKind="stopValue" dfdl:occursStopValue="zz" />
+          <xs:element name="after" type="xs:string" dfdl:lengthKind="explicit"
+            dfdl:length="2" />
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+
+    <!-- default value on a stopValue array with no required occurrences -->
+    <xs:element name="errDefaultStopValueRoot">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:element name="item" type="xs:string" minOccurs="0"
+            maxOccurs="unbounded" default="qq" dfdl:lengthKind="explicit"
+            dfdl:length="2" dfdl:occursCountKind="stopValue"
+            dfdl:occursStopValue="zz" />
+          <xs:element name="after" type="xs:string" dfdl:lengthKind="explicit"
+            dfdl:length="2" />
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+
+    <!--
+      A stopValue array whose element is an element reference. The terminating
+      occurrence is unparsed by a quasi element (see
+      ParticleMixin.stopValueElementDecl), which for a reference is the same
+      reference as the array's own. The dfdl properties in scope for the array
+      element must apply to the terminating occurrence as well, hence the dfdl
+      properties of the referenced element declaration are used for it.
+    -->
+    <xs:element name="svRefItem" type="xs:string" dfdl:lengthKind="explicit"
+      dfdl:length="3" />
+
+    <xs:element name="svRefRoot">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:sequence dfdl:separator="," dfdl:separatorPosition="infix">
+            <xs:element ref="ex:svRefItem" minOccurs="0" maxOccurs="unbounded"
+              dfdl:occursCountKind="stopValue" dfdl:occursStopValue="999" />
+          </xs:sequence>
+          <xs:element name="after" type="xs:string" dfdl:lengthKind="explicit"
+            dfdl:length="4" />
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+  </tdml:defineSchema>
+
+
   <!-- Unseparated fixed-width strings terminated by stop value "zz" -->
   <tdml:parserTestCase name="sv01" root="svStringRoot"
-    model="occursStopValue.dfdl.xsd" roundTrip="true"
+    model="occursStopValue" roundTrip="true"
     description="stopValue array followed by another element">
     <tdml:document><![CDATA[abcdzz07]]></tdml:document>
     <tdml:infoset>
@@ -43,7 +415,7 @@
 
   <!-- Stop value on the very first occurrence => empty array -->
   <tdml:parserTestCase name="sv02" root="svStringRoot"
-    model="occursStopValue.dfdl.xsd" roundTrip="true"
+    model="occursStopValue" roundTrip="true"
     description="stopValue matching the first occurrence produces an empty array">
     <tdml:document><![CDATA[zz07]]></tdml:document>
     <tdml:infoset>
@@ -57,7 +429,7 @@
 
   <!-- Multiple stop values, either zz or yy ends the occurrences -->
   <tdml:parserTestCase name="sv03" root="svMultiRoot"
-    model="occursStopValue.dfdl.xsd"
+    model="occursStopValue"
     description="list of multiple stop values">
     <tdml:document><![CDATA[abyy07]]></tdml:document>
     <tdml:infoset>
@@ -71,7 +443,7 @@
   </tdml:parserTestCase>
 
   <tdml:parserTestCase name="sv04" root="svMultiRoot"
-    model="occursStopValue.dfdl.xsd" roundTrip="true"
+    model="occursStopValue" roundTrip="true"
     description="second stop value in the list also terminates">
     <tdml:document><![CDATA[abcdzz07]]></tdml:document>
     <tdml:infoset>
@@ -87,7 +459,7 @@
 
   <!-- Comparison is by value: data "00010" matches stop value "10" -->
   <tdml:parserTestCase name="sv05" root="svIntRoot"
-    model="occursStopValue.dfdl.xsd" roundTrip="true"
+    model="occursStopValue" roundTrip="true"
     description="stop value comparison is by value, not by text">
     <tdml:document><![CDATA[00011000120001000099]]></tdml:document>
     <tdml:infoset>
@@ -103,7 +475,7 @@
 
   <!-- Binary integers, stop value 0 -->
   <tdml:parserTestCase name="sv06" root="svBinaryRoot"
-    model="occursStopValue.dfdl.xsd" roundTrip="true"
+    model="occursStopValue" roundTrip="true"
     description="binary ints with stop value zero">
     <tdml:document>
       <tdml:documentPart type="byte"><![CDATA[
@@ -125,7 +497,7 @@
 
   <!-- Fixed-width items in a separated sequence, stop value "99" -->
   <tdml:parserTestCase name="sv07" root="svSeparatedRoot"
-    model="occursStopValue.dfdl.xsd" roundTrip="true"
+    model="occursStopValue" roundTrip="true"
     description="stopValue array in a separated sequence">
     <tdml:document><![CDATA[11,22,99next]]></tdml:document>
     <tdml:infoset>
@@ -139,25 +511,27 @@
     </tdml:infoset>
   </tdml:parserTestCase>
 
-  <!-- Data ends without the stop value ever being found -->
+  <!-- Data ends without the stop value ever being found. DFDL 1.0 section 16.1.5: it
+       is a Processing Error if a stop value occurrence is not found in the data
+       (including when there are zero other occurrences). Since occursCountKind=
+       'stopValue' has no points of uncertainty (section 9.3.3), and nothing else in
+       this root provides a surrounding PoU, the parse fails. -->
   <tdml:parserTestCase name="sv08" root="svEndOfDataRoot"
-    model="occursStopValue.dfdl.xsd"
-    description="occurrences end with end-of-data when stop value never appears">
+    model="occursStopValue"
+    description="end of data without finding the stop value is a parse error">
     <tdml:document><![CDATA[abcd]]></tdml:document>
-    <tdml:infoset>
-      <tdml:dfdlInfoset>
-        <ex:svEndOfDataRoot>
-          <item>ab</item>
-          <item>cd</item>
-        </ex:svEndOfDataRoot>
-      </tdml:dfdlInfoset>
-    </tdml:infoset>
+    <tdml:errors>
+      <tdml:error>Parse Error</tdml:error>
+      <tdml:error>Failed to find a dfdl:occursStopValue value</tdml:error>
+      <tdml:error>Failed to populate</tdml:error>
+      <tdml:error>ex:item</tdml:error>
+    </tdml:errors>
   </tdml:parserTestCase>
 
   <!-- Error conditions -->
 
   <tdml:parserTestCase name="svErrNoStopValue" root="errNoStopValueRoot"
-    model="occursStopValue.dfdl.xsd"
+    model="occursStopValue"
     description="DAFFODIL-501: stopValue without occursStopValue is a schema definition error">
     <tdml:document><![CDATA[abzz]]></tdml:document>
     <tdml:errors>
@@ -167,7 +541,7 @@
   </tdml:parserTestCase>
 
   <tdml:parserTestCase name="svErrEmptyStopValue" root="errEmptyStopValueRoot"
-    model="occursStopValue.dfdl.xsd"
+    model="occursStopValue"
     description="empty occursStopValue is a schema definition error">
     <tdml:document><![CDATA[abzz]]></tdml:document>
     <tdml:errors>
@@ -178,7 +552,7 @@
   </tdml:parserTestCase>
 
   <tdml:parserTestCase name="svErrInvalidStopValue" root="errInvalidStopValueRoot"
-    model="occursStopValue.dfdl.xsd"
+    model="occursStopValue"
     description="stop value not valid for the element simple type is a schema definition error">
     <tdml:document><![CDATA[abzz]]></tdml:document>
     <tdml:errors>
@@ -191,7 +565,7 @@
        conform to the simple type of the element. Here the first stop value is valid,
        the second is not. -->
   <tdml:parserTestCase name="svErrSecondStopValueInvalid"
-    root="errSecondStopValueRoot" model="occursStopValue.dfdl.xsd"
+    root="errSecondStopValueRoot" model="occursStopValue"
     description="second stop value in the list not valid for the element simple type is a schema definition error">
     <tdml:document><![CDATA[abzz]]></tdml:document>
     <tdml:errors>
@@ -204,7 +578,7 @@
   <!-- DFDL 1.0 section 16.1.5: stop value must conform to the simple type of the
        element, including binary types such as hexBinary. -->
   <tdml:parserTestCase name="svErrInvalidHexStopValue"
-    root="errHexStopValueRoot" model="occursStopValue.dfdl.xsd"
+    root="errHexStopValueRoot" model="occursStopValue"
     description="stop value not valid for a binary (hexBinary) element simple type is a schema definition error">
     <tdml:document><![CDATA[abzz]]></tdml:document>
     <tdml:errors>
@@ -215,7 +589,7 @@
   </tdml:parserTestCase>
 
   <tdml:parserTestCase name="svErrComplexStopValue" root="errComplexStopValueRoot"
-    model="occursStopValue.dfdl.xsd"
+    model="occursStopValue"
     description="stopValue on a complexType element is a schema definition error">
     <tdml:document><![CDATA[abzz]]></tdml:document>
     <tdml:errors>
@@ -225,7 +599,7 @@
   </tdml:parserTestCase>
 
   <tdml:parserTestCase name="svErrNillableStopValue" root="errNillableStopValueRoot"
-    model="occursStopValue.dfdl.xsd"
+    model="occursStopValue"
     description="stopValue on a nillable element is a schema definition error">
     <tdml:document><![CDATA[abzz]]></tdml:document>
     <tdml:errors>
@@ -235,7 +609,7 @@
   </tdml:parserTestCase>
 
   <tdml:parserTestCase name="svErrUnorderedStopValue" root="errUnorderedStopValueRoot"
-    model="occursStopValue.dfdl.xsd"
+    model="occursStopValue"
     description="stopValue in an unordered sequence is a schema definition error">
     <tdml:document><![CDATA[abzz]]></tdml:document>
     <tdml:errors>
@@ -245,7 +619,7 @@
   </tdml:parserTestCase>
 
   <tdml:parserTestCase name="svErrDefaultStopValue" root="errDefaultStopValueRoot"
-    model="occursStopValue.dfdl.xsd"
+    model="occursStopValue"
     description="default value on a stopValue array with no required occurrences is a schema definition error">
     <tdml:document><![CDATA[abzz]]></tdml:document>
     <tdml:errors>
@@ -260,7 +634,7 @@
     maxOccurs violation.
   -->
   <tdml:parserTestCase name="svExceedsMaxOccurs" root="svMaxOccursRoot"
-    model="occursStopValue.dfdl.xsd" validation="limited"
+    model="occursStopValue" validation="limited"
     description="validation error when a stopValue array has more occurrences than maxOccurs">
     <tdml:document><![CDATA[abcdefzz07]]></tdml:document>
     <tdml:infoset>
@@ -282,11 +656,14 @@
   </tdml:parserTestCase>
 
   <tdml:parserTestCase name="svErrMissingAfter" root="svStringRoot"
-    model="occursStopValue.dfdl.xsd"
-    description="parse error when stop value never appears and a required element follows">
+    model="occursStopValue"
+    description="parse error when stop value never appears; the array fails to find the stop value and the following element is never attempted">
     <tdml:document><![CDATA[abcd07]]></tdml:document>
     <tdml:errors>
       <tdml:error>Parse Error</tdml:error>
+      <tdml:error>Failed to find a dfdl:occursStopValue value</tdml:error>
+      <tdml:error>Failed to populate</tdml:error>
+      <tdml:error>ex:item</tdml:error>
       <tdml:error>Insufficient bits</tdml:error>
     </tdml:errors>
   </tdml:parserTestCase>
@@ -297,7 +674,7 @@
        and an infoset occurrence equal to a stop value would make the resulting data
        not reparse to the same infoset. -->
   <tdml:unparserTestCase name="svErrStopValueInInfoset" root="svStringRoot"
-    model="occursStopValue.dfdl.xsd"
+    model="occursStopValue"
     description="stop value found in the infoset when unparsing is a processing error">
     <tdml:infoset>
       <tdml:dfdlInfoset>
@@ -309,13 +686,13 @@
       </tdml:dfdlInfoset>
     </tdml:infoset>
     <tdml:errors>
-      <tdml:error>Found stop value</tdml:error>
+      <tdml:error>cannot appear in the infoset</tdml:error>
       <tdml:error>must not have a value equal to one of the dfdl:occursStopValue values</tdml:error>
     </tdml:errors>
   </tdml:unparserTestCase>
 
   <tdml:unparserTestCase name="svUnparse" root="svStringRoot"
-    model="occursStopValue.dfdl.xsd"
+    model="occursStopValue"
     description="unparse synthesizes the terminating occurrence">
     <tdml:document><![CDATA[abcdzz07]]></tdml:document>
     <tdml:infoset>
@@ -331,7 +708,7 @@
 
   <!-- Unparse an empty array: the data is just the terminating occurrence + after -->
   <tdml:unparserTestCase name="svUnparseEmpty" root="svStringRoot"
-    model="occursStopValue.dfdl.xsd"
+    model="occursStopValue"
     description="unparse of an empty stopValue array emits only the terminating occurrence">
     <tdml:document><![CDATA[zz07]]></tdml:document>
     <tdml:infoset>
@@ -342,5 +719,128 @@
       </tdml:dfdlInfoset>
     </tdml:infoset>
   </tdml:unparserTestCase>
+
+  <!-- Unparse exactly maxOccurs infoset occurrences: the synthesized terminating
+       occurrence is not an occurrence of the array and must not be counted by the
+       min/maxOccurs validation -->
+  <tdml:unparserTestCase name="svUnparseMaxOccurs" root="svMaxOccursRoot"
+    model="occursStopValue" validation="limited"
+    description="unparse of a stopValue array with exactly maxOccurs occurrences validates">
+    <tdml:document><![CDATA[abcdzz07]]></tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <ex:svMaxOccursRoot>
+          <ex:item>ab</ex:item>
+          <ex:item>cd</ex:item>
+          <ex:after>07</ex:after>
+        </ex:svMaxOccursRoot>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:unparserTestCase>
+
+  <!-- Delimited length stopValue arrays in separated sequences -->
+
+  <tdml:parserTestCase name="svDelimPostfix" root="svDelimPostfixRoot"
+    model="occursStopValue" roundTrip="true"
+    description="delimited length stopValue array in a postfix separated sequence">
+    <tdml:document><![CDATA[ab,cd,zz,next]]></tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <ex:svDelimPostfixRoot>
+          <item>ab</item>
+          <item>cd</item>
+          <after>next</after>
+        </ex:svDelimPostfixRoot>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <!-- %ES; stop value: an empty field ends the array -->
+  <tdml:parserTestCase name="svEmptyStopValueField" root="svESRoot"
+    model="occursStopValue" roundTrip="true"
+    description="empty string stop value ends an array of delimited things">
+    <tdml:document><![CDATA["ab","cd","",next]]></tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <ex:svESRoot>
+          <item>ab</item>
+          <item>cd</item>
+          <after>next</after>
+        </ex:svESRoot>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <!-- Stop value expressed with byte entities behaves like the literal value -->
+  <tdml:parserTestCase name="svEntities" root="svEntitiesRoot"
+    model="occursStopValue" roundTrip="true"
+    description="stop value using byte entities matches like the cooked value">
+    <tdml:document><![CDATA[abcdzz07]]></tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <ex:svEntitiesRoot>
+          <item>ab</item>
+          <item>cd</item>
+          <after>07</after>
+        </ex:svEntitiesRoot>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <!-- Character class entities in the stop value are schema definition errors -->
+  <tdml:parserTestCase name="svErrStopValueNL" root="errNLStopValueRoot"
+    model="occursStopValue"
+    description="character class entity in occursStopValue is a schema definition error">
+    <tdml:document><![CDATA[abzz]]></tdml:document>
+    <tdml:errors>
+      <tdml:error>Schema Definition Error</tdml:error>
+      <tdml:error>disallowed character class</tdml:error>
+      <tdml:error>%NL;</tdml:error>
+    </tdml:errors>
+  </tdml:parserTestCase>
+
+  <tdml:parserTestCase name="svErrStopValueWSP" root="errWSPStopValueRoot"
+    model="occursStopValue"
+    description="WSP+ character class entity in occursStopValue is a schema definition error">
+    <tdml:document><![CDATA[abzz]]></tdml:document>
+    <tdml:errors>
+      <tdml:error>Schema Definition Error</tdml:error>
+      <tdml:error>disallowed character class</tdml:error>
+      <tdml:error>%WSP+;</tdml:error>
+    </tdml:errors>
+  </tdml:parserTestCase>
+
+  <!--
+    An array element that fails to parse is not the stop value and does not
+    end the array; it is a processing error.
+  -->
+  <tdml:parserTestCase name="svErrInvalidOccurrence" root="svIntRoot"
+    model="occursStopValue"
+    description="array element that fails to parse is a processing error">
+    <tdml:document><![CDATA[00001ABCDE0001000007]]></tdml:document>
+    <tdml:errors>
+      <tdml:error>Parse Error</tdml:error>
+      <tdml:error>Failed to populate</tdml:error>
+      <tdml:error>ex:item</tdml:error>
+    </tdml:errors>
+  </tdml:parserTestCase>
+
+  <!-- The array element is an element reference, in a separated sequence. The
+       terminating occurrence uses the dfdl properties of the referenced
+       element declaration (three character items). -->
+  <tdml:parserTestCase name="svRef" root="svRefRoot" model="occursStopValue"
+    roundTrip="true"
+    description="stopValue array of element references">
+    <tdml:document><![CDATA[abc,def,999next]]></tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <ex:svRefRoot>
+          <svRefItem>abc</svRefItem>
+          <svRefItem>def</svRefItem>
+          <after>next</after>
+        </ex:svRefRoot>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
 
 </tdml:testSuite>

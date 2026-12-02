@@ -81,7 +81,8 @@ class OrderedUnseparatedSequenceUnparser(
   /**
    * Unparses the synthesized terminating occurrence of an occursCountKind='stopValue'
    * array, if and only if the child unparser is for such an array; does nothing
-   * otherwise. The terminating occurrence has no infoset events, see StopValueMixin.
+   * otherwise. The terminating occurrence is a quasi element with no infoset events, so it
+   * is unparsed by the array's stopValueUnparser, see StopValueMixin.
    */
   protected def unparseStopValueIfNeeded(
     unparser: SequenceChildUnparser,
@@ -91,11 +92,12 @@ class OrderedUnseparatedSequenceUnparser(
       case su: StopValueMixin => {
         if (su.erd.isArray && state.dataProc.isDefined)
           state.dataProc.get.beforeRepetition(state, this)
-        su.prepareStopValue(state)
-        unparser.unparse1(state)
-        state.moveOverOneArrayIterationIndexOnly()
-        state.moveOverOneOccursIndexOnly()
-        state.moveOverOneGroupIndexOnly() // the terminating occurrence occupies a slot
+        su.withStopValueOccurrence(state) { _ => su.stopValueUnparser.unparse1(state) }
+        // the terminating occurrence occupies a group slot for separator purposes, but
+        // it is not an occurrence of the array, so the array iteration and occurs
+        // indexes are not moved over it; checks against maxOccurs would otherwise count
+        // it as an extra occurrence
+        state.moveOverOneGroupIndexOnly()
         if (su.erd.isArray && state.dataProc.isDefined)
           state.dataProc.get.afterRepetition(state, this)
       }

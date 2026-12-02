@@ -31,7 +31,12 @@
       * x parses 8, 9, then 10 which matches the stop value (excluded)
       * y parses 7, 8, 9, then 10 which matches the stop value (excluded)
       * z, being a delimited string with no delimiters, consumes the remainder of the
-        data, which begins with the comma following the y stop value occurrence
+        data, which begins with the comma following the y stop value occurrence. That
+        comma is only delimiter lookahead, not part of the terminating occurrence, and
+        the y array is finished once the stop value is found; this matches how a
+        lengthKind="delimited" occursCountKind="parsed" array leaves the data position
+        (and thus any following delimited sibling's data) when it ends before an
+        infix separator that is not followed by another occurrence
   -->
   <parserTestCase name="BB000" root="list" model="BB.dfdl.xsd"
     description="occursCountKind='stopValue'">

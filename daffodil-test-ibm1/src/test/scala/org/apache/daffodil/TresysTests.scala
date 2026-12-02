@@ -214,9 +214,6 @@ class TestBA extends TdmlTests {
 class TestBB extends TdmlTests {
   val tdmlSuite = TestBB
 
-  // DAFFODIL-501: occursCountKind='stopValue' is now implemented; this test was
-  // enabled with its expected infoset updated to match the DFDL specification (see
-  // BB.tdml for details).
   @Test def BB000 = test
 }
 

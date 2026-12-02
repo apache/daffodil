@@ -17,6 +17,11 @@
 
 package org.apache.daffodil.core.dsom
 
+import scala.xml.Attribute
+import scala.xml.Elem
+import scala.xml.Null
+import scala.xml.Text
+
 import org.apache.daffodil.lib.cookers.OccursStopValueCooker
 import org.apache.daffodil.lib.equality.*
 import org.apache.daffodil.lib.exceptions.Assert
@@ -243,15 +248,67 @@ trait ParticleMixin extends RequiredOptionalMixin { self: ElementBase =>
   }.value
 
   /**
-   * The dfdl:occursStopValue property value, cooked (i.e. split into a list of string
-   * literals with DFDL entities replaced) into individual stop values.
+   * The quasi element for the terminating occurrence of this
+   * dfdl:occursCountKind='stopValue' array: the occurrence whose value is one of the
+   * dfdl:occursStopValue values, which appears in the data but never in the infoset.
    *
-   * Like nil values, these are cooked twice because some entities (the %NL; entity and
-   * doubled percents) only have their final values at unparse time.
+   * Like the quasi elements used for dfdlx:repType and dfdl:lengthKind='prefixed', it has
+   * its own runtime data marked as a quasi element, so unparsing it consumes no infoset
+   * events (see StopValueMixin). Unlike those, which are created from a global simple type
+   * definition, this one is a copy of this element's own declaration with minOccurs and
+   * maxOccurs of 1, so the terminating occurrence is represented exactly like any other
+   * occurrence of the array.
    *
    * Only meaningful (and only accessed) when hasStopValue is true.
    */
-  private def cookedOccursStopValue(forUnparse: Boolean): Seq[String] = {
+  final lazy val stopValueElementDecl: ElementBase = LV(Symbol("stopValueElementDecl")) {
+    Assert.usage(hasStopValue)
+    val lexicalParent = self.optLexicalParent.get
+    // the terminating occurrence is exactly one occurrence of the element
+    val scalarXML: Elem = self.xml match {
+      case e: Elem =>
+        e % Attribute(
+          None,
+          "minOccurs",
+          Text("1"),
+          Attribute(None, "maxOccurs", Text("1"), Null)
+        )
+      case _ => Assert.impossible() // an element declaration is always an XML element
+    }
+    self match {
+      case _: AbstractElementRef =>
+        // the name of an element reference comes from its ref attribute, so it cannot be
+        // given a name of its own like a local element declaration below can
+        StopValueQuasiElementRef(scalarXML, lexicalParent)
+      case _ =>
+        StopValueQuasiElementDecl(
+          scalarXML % Attribute(None, "name", Text(self.name + " (stopValue)"), Null),
+          lexicalParent
+        )
+    }
+  }.value
+
+  /**
+   * The quasi element for the terminating occurrence of this array, or None if this
+   * element does not use occursCountKind='stopValue'. See stopValueElementDecl.
+   */
+  final lazy val optStopValueElementDecl: Option[ElementBase] =
+    if (hasStopValue) Some(stopValueElementDecl) else None
+
+  /**
+   * The dfdl:occursStopValue property value, cooked (i.e. split into a list of string
+   * literals with DFDL entities replaced) into individual stop values.
+   *
+   * Entities are converted to their literal characters: %ES; becomes an empty string and
+   * %% becomes a single percent. All other character class entities (%NL;, %WSP;, %WSP*;
+   * and %WSP+;) are SDEs; matching them would require logic similar to delimiter
+   * scanning, so only values that convert to actual characters are allowed. Because no
+   * allowed entity has an unparse-only value, the stop values cook identically for both
+   * parse and unparse.
+   *
+   * Only meaningful (and only accessed) when hasStopValue is true.
+   */
+  private lazy val cookedOccursStopValue: Seq[String] = {
     Assert.usage(hasStopValue)
     val maybePropValue = findPropertyOption("occursStopValue").toOption
     // Only the absence of the property is checked here, the cooker below SDEs if the list
@@ -260,11 +317,10 @@ trait ParticleMixin extends RequiredOptionalMixin { self: ElementBase =>
       maybePropValue.isEmpty,
       "Property occursCountKind='stopValue' requires the dfdl:occursStopValue property to be defined."
     )
-    val cooked = OccursStopValueCooker.convertConstant(maybePropValue.get, this, forUnparse)
-    // Character class entities are only replaced when unparsing (that is true of every
-    // such property), but %ES; always means an empty value, so resolve it for parsing.
-    if (forUnparse) cooked
-    else cooked.map { sv => if (sv == "%ES;") "" else sv }
+    // Cook with forUnparse = true so that %ES; is replaced by an empty string and
+    // doubled percents by a single percent. The cooker rejects the character class
+    // entities that represent multiple different characters, such as WSP+ or NL
+    OccursStopValueCooker.convertConstant(maybePropValue.get, this, forUnparse = true)
   }
 
   /**
@@ -273,14 +329,14 @@ trait ParticleMixin extends RequiredOptionalMixin { self: ElementBase =>
    * as required by the DFDL specification (the stop value must be a value in the domain
    * of the declared simple type of the data item).
    */
-  private def occursStopValues(forUnparse: Boolean): Seq[DataValuePrimitive] = {
+  final lazy val occursStopValues: Seq[DataValuePrimitive] = {
     // Checked here instead of by checkOccursStopValue because these values can be demanded
     // while building the grammar of an element whose required evaluations have not run yet
     schemaDefinitionWhen(
       !isSimpleType,
-      "Property occursCountKind='stopValue' requires a simple type. The value of each occurrence is compared with the dfdl:occursStopValue."
+      "Property occursCountKind='stopValue' requires a simple type."
     )
-    cookedOccursStopValue(forUnparse).map { sv =>
+    cookedOccursStopValue.map { sv =>
       try {
         primType.fromXMLString(sv)
       } catch {
@@ -289,10 +345,6 @@ trait ParticleMixin extends RequiredOptionalMixin { self: ElementBase =>
       }
     }
   }
-
-  final lazy val occursStopValuesForParse = occursStopValues(forUnparse = false)
-
-  final lazy val occursStopValuesForUnparse = occursStopValues(forUnparse = true)
 
   /**
    * Checks that an element using occursCountKind='stopValue' is valid. Forced by
@@ -310,8 +362,7 @@ trait ParticleMixin extends RequiredOptionalMixin { self: ElementBase =>
       )
       // force the checks (simple type, present, non-empty, valid for that type) of the
       // stop values themselves
-      occursStopValuesForParse
-      occursStopValuesForUnparse
+      occursStopValues
     }
   }
 }

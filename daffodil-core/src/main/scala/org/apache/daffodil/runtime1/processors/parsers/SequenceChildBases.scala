@@ -19,7 +19,6 @@ package org.apache.daffodil.runtime1.processors.parsers
 import org.apache.daffodil.lib.exceptions.Assert
 import org.apache.daffodil.lib.schema.annotation.props.gen.OccursCountKind
 import org.apache.daffodil.lib.util.Maybe
-import org.apache.daffodil.runtime1.infoset.DISimple
 import org.apache.daffodil.runtime1.processors.ElementRuntimeData
 import org.apache.daffodil.runtime1.processors.Evaluatable
 import org.apache.daffodil.runtime1.processors.OccursCountEv
@@ -231,6 +230,16 @@ abstract class SequenceChildParser(
     pstate: PState,
     status: ParseAttemptStatus
   ): ParseAttemptStatus = status
+
+  /**
+   * True if a successful parse of this sequence child can end with a terminating
+   * occurrence that produces data but is not part of the infoset, that is, if the parse can
+   * return ParseAttemptStatus.StopValueRep. Only dfdl:occursCountKind='stopValue' arrays do
+   * this; because such an occurrence can only be recognized after it has been parsed, the
+   * enclosing sequence parser uses this to capture the infoset beforehand so that the
+   * occurrence can be removed from it.
+   */
+  def hasStopValueTerminatingOccurrence: Boolean = false
 
   def maybeStaticRequiredOptionalStatus: Maybe[RequiredOptionalStatus]
 
@@ -630,8 +639,14 @@ abstract class OccursCountMinMaxParser(
  * dfdl:occursStopValue values. That terminating occurrence consumes data but is removed
  * from the infoset, and no further occurrences are parsed.
  *
- * As with occursCountKind='parsed', minOccurs/maxOccurs are only for validation, so each
- * occurrence is parsed speculatively (PoUStatus.HasPoU).
+ * As with occursCountKind='parsed', minOccurs/maxOccurs are only for validation; their
+ * values do not bound the number of occurrences that are parsed.
+ *
+ * DFDL 1.0 section 9.3.3 defines no point of uncertainty for
+ * occursCountKind='stopValue' (the stop value must always be present, even when
+ * minOccurs is 0). So occurrences are parsed without a point of uncertainty, and a
+ * failed occurrence or missing stop value is a processing error that backtracks to
+ * whatever point of uncertainty surrounds the array.
  */
 abstract class OccursCountStopValueParser(
   childParser: Parser,
@@ -646,12 +661,27 @@ abstract class OccursCountStopValueParser(
 
   Assert.invariant(stopValues.nonEmpty)
 
-  final override def pouStatus = PoUStatus.HasPoU
+  final override def pouStatus = PoUStatus.NoPoU
+
+  final override def hasStopValueTerminatingOccurrence = true
 
   final override protected def checkParseAttemptStatus(
     pstate: PState,
     status: ParseAttemptStatus
-  ): ParseAttemptStatus = checkStopValue(pstate, status)
+  ): ParseAttemptStatus = {
+    // A stopValue array can end only after finding a stop value. Any unsuccessful
+    // occurrence, including a missing separator, therefore means the stop value was
+    // not found. This is a processing error even when minOccurs is 0 (DFDL 1.0
+    // sections 9.3.3 and 16.1.5). Use a specific diagnostic rather than just the
+    // underlying occurrence failure (for example, insufficient bits).
+    if (!status.isSuccess)
+      this.PE(
+        pstate,
+        "Failed to find a dfdl:occursStopValue value for element %s. When dfdl:occursCountKind is 'stopValue', the stop value must always be present, even when dfdl:minOccurs is 0.",
+        erd.namedQName.toExtendedSyntax
+      )
+    checkStopValue(pstate, status)
+  }
 
   /**
    * If the just-parsed occurrence has a value matching one of the stop values, convert
@@ -662,23 +692,22 @@ abstract class OccursCountStopValueParser(
     pstate: PState,
     status: ParseAttemptStatus
   ): ParseAttemptStatus = {
-    if (!status.isSuccess || !pstate.isSuccess) return status
-    val maybeElem = pstate.infosetLastChild
-    maybeElem.get match {
-      case elem: DISimple if (elem.erd eq erd) && !elem.isNilled && elem.hasValue => {
-        val dataValue = elem.dataValue.getAnyRef
-        if (stopValues.exists { stopValueMatch(dataValue, _) })
-          ParseAttemptStatus.StopValueRep
-        else
-          status
-      }
-      case _ => status
+    if (!status.isSuccess || !pstate.isSuccess) status
+    else {
+      // a successful attempt means an occurrence of this element was added to the
+      // infoset; it is a simple element (complex types are an SDE) and it has a value
+      // (nillable elements are an SDE, and a final simple element has a value unless
+      // it is nilled)
+      val elem = pstate.infosetLastChild.get.asSimple
+      val dataValue = elem.dataValue.getAnyRef
+      if (stopValues.exists { stopValueMatch(dataValue, _) }) ParseAttemptStatus.StopValueRep
+      else status
     }
   }
 
   private def stopValueMatch(data: AnyRef, stopValue: AnyRef): Boolean = {
     (data, stopValue) match {
-      // byte arrays (e.g. xs:hexBinary, xs:base64Binary) compare by reference with ==,
+      // byte arrays (e.g. xs:hexBinary) compare by reference with ==,
       // so compare their contents explicitly.
       case (a: Array[Byte], b: Array[Byte]) => java.util.Arrays.equals(a, b)
       case _ => data == stopValue

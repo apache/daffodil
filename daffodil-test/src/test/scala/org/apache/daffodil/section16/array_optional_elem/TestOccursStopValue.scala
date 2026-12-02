@@ -53,4 +53,13 @@ class TestOccursStopValue extends TdmlTests {
   @Test def svErrStopValueInInfoset = test
   @Test def svUnparse = test
   @Test def svUnparseEmpty = test
+  @Test def svUnparseMaxOccurs = test
+
+  @Test def svRef = test
+  @Test def svDelimPostfix = test
+  @Test def svEmptyStopValueField = test
+  @Test def svEntities = test
+  @Test def svErrStopValueNL = test
+  @Test def svErrStopValueWSP = test
+  @Test def svErrInvalidOccurrence = test
 }

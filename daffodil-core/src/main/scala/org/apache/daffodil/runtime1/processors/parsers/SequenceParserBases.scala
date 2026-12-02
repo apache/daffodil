@@ -379,9 +379,34 @@ abstract class SequenceParserBase(
     maybePoU: Maybe[PState.Mark]
   ): (ArrayIndexStatus, ParseAttemptStatus) = {
 
+    checkN(pstate, parser) // check if occursIndex exceeds tunable limit.
+
+    // The occurrences of an array with dfdl:occursCountKind='stopValue' are parsed until
+    // one of them has the stop value. That terminating occurrence must not be part of the
+    // infoset, but it can only be recognized as such once it has been parsed, so capture
+    // the infoset beforehand to undo just that occurrence (following the pattern used by
+    // the parsers of quasi elements, see WithDetachedParser). Everything else about the
+    // parse is kept, so this is deliberately not a point of uncertainty, of which
+    // occursCountKind='stopValue' has none.
+    val maybeTerminatingOccurrenceMark =
+      if (parser.hasStopValueTerminatingOccurrence)
+        Some(pstate.createInfosetMark("StopValueTerminatingOccurrence", parser.context))
+      else None
+
+    try parseOneOccurrence(parser, pstate, roStatus, maybePoU, maybeTerminatingOccurrenceMark)
+    finally maybeTerminatingOccurrenceMark.foreach(pstate.discardInfosetMark)
+  }
+
+  private def parseOneOccurrence(
+    parser: SequenceChildParser,
+    pstate: PState,
+    roStatus: RequiredOptionalStatus,
+    maybePoU: Maybe[PState.Mark],
+    maybeTerminatingOccurrenceMark: Option[PState.Mark]
+  ): (ArrayIndexStatus, ParseAttemptStatus) = {
+
     var ais: ArrayIndexStatus = ArrayIndexStatus.Uninitialized
 
-    checkN(pstate, parser) // check if occursIndex exceeds tunable limit.
     val priorPos = pstate.bitPos0b
 
     var resultOfTry = parser.parseOne(pstate, roStatus)
@@ -403,18 +428,16 @@ abstract class SequenceParserBase(
 
     resultOfTry match {
       case StopValueRep => {
-        // This occurrence matched a dfdl:occursStopValue: its data (and separator) is
-        // consumed, but it must not appear in the infoset and no more occurrences are
-        // parsed. Backtrack the infoset side effects to the point of uncertainty (always
-        // defined here, since the effective minOccurs is zero), keeping the data position.
-        if (maybePoU.isDefined) {
-          Assert.invariant(!isPoUResolved)
-          val bitPosAfterTerminatingOccurrence = currentPos
-          pstate.resetToPointOfUncertainty(maybePoU.get)
-          pstate.dataInputStream.setBitPos0b(bitPosAfterTerminatingOccurrence)
-        } else {
-          Assert.invariantFailed("StopValueRep without a point of uncertainty.")
-        }
+        // This occurrence matched a dfdl:occursStopValue: its data (and any separator)
+        // is consumed and must be kept, but the occurrence itself must not appear in
+        // the infoset and no more occurrences are parsed. Restore the infoset to what it
+        // was before this occurrence was parsed, keeping every other side effect of the
+        // parse; the mark is discarded by the caller.
+        Assert.invariant(maybePoU.isEmpty)
+        val terminatingOccurrenceMark = maybeTerminatingOccurrenceMark.get
+        Assert.invariant(pstate.infosetLastChild.get.erd eq parser.trd)
+        terminatingOccurrenceMark.restoreInfoset(pstate)
+        pstate.infosetLastChild = terminatingOccurrenceMark.elementLastChild
         ais = Done
       }
       case _: SuccessParseAttemptStatus => { // ok

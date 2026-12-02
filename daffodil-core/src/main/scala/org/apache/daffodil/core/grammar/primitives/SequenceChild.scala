@@ -740,7 +740,15 @@ class RepOrderedStopValueSequenceChild(sq: SequenceTermBase, e: ElementBase, gro
   extends RepElementSequenceChild(sq, e, groupIndex) {
 
   private lazy val stopValues: Seq[AnyRef] =
-    e.occursStopValuesForParse.map { _.getAnyRef }
+    e.occursStopValues.map { _.getAnyRef }
+
+  // The synthesized terminating occurrence is a quasi element (see
+  // ParticleMixin.stopValueElementDecl), so it is unparsed by its own unparser, following
+  // the same pattern as the quasi elements used for dfdlx:repType and dfdl:lengthKind
+  // 'prefixed'
+  private lazy val stopValueElementDecl = e.stopValueElementDecl
+  private lazy val stopValueErd = stopValueElementDecl.elementRuntimeData
+  private lazy val stopValueUnparser = stopValueElementDecl.enclosedElement.unparser
 
   lazy val sequenceChildParser: SequenceChildParser =
     if (sq.hasSeparator)
@@ -764,7 +772,7 @@ class RepOrderedStopValueSequenceChild(sq: SequenceTermBase, e: ElementBase, gro
 
   // Unparsing an occursCountKind='stopValue' array emits all of the infoset occurrences
   // followed by one synthesized terminating occurrence whose value is the first
-  // dfdl:occursStopValue (that occurrence consumes data but is not part of the infoset,
+  // dfdl:occursStopValue (that occurrence produces data but is not part of the infoset,
   // matching the parse behavior). See StopValueMixin.
   //
   // When multiple stop values are defined, the first one is used for the terminating
@@ -772,7 +780,7 @@ class RepOrderedStopValueSequenceChild(sq: SequenceTermBase, e: ElementBase, gro
   // the stop values. All stop values are passed to the unparser so that it can raise a
   // processing error if one of them appears in the infoset (DFDL 1.0 section 16.1.5).
   override lazy val sequenceChildUnparser: SequenceChildUnparser = {
-    val stopValues = e.occursStopValuesForUnparse
+    val stopValues = e.occursStopValues
     if (sq.hasSeparator) {
       new RepOrderedStopValueSeparatedSequenceChildUnparser(
         childUnparser,
@@ -786,10 +794,19 @@ class RepOrderedStopValueSequenceChild(sq: SequenceTermBase, e: ElementBase, gro
         isKnownStaticallyNotToSuppressSeparator,
         isPositional,
         isDeclaredLast,
-        stopValues
+        stopValues,
+        stopValueErd,
+        stopValueUnparser
       )
     } else {
-      new RepOrderedStopValueSequenceChildUnparser(childUnparser, srd, erd, stopValues)
+      new RepOrderedStopValueSequenceChildUnparser(
+        childUnparser,
+        srd,
+        erd,
+        stopValues,
+        stopValueErd,
+        stopValueUnparser
+      )
     }
   }
 }

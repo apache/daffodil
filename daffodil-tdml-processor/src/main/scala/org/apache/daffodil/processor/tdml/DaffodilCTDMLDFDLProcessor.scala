@@ -87,26 +87,36 @@ final class DaffodilCTDMLDFDLProcessorFactory(compiler: Compiler)
 
       // Generate the C code in a temporary unique directory
       val tempDir = os.temp.dir(dir = null, prefix = TDMLImplementation.DaffodilC.toString)
-      val codeDir = generator.generateCode(tempDir.toString)
-
-      // Compile the C code into an executable
-      val executable = generator.compileCode(codeDir)
 
       // There is no way to clean up TDMLDFDLProcessors - they are just garbage
       // collected when no longer needed. So recursively mark all generated
       // files as deleteOnExit so we at least clean them up when the JVM exits
       os.walk.stream(tempDir).foreach { _.toIO.deleteOnExit() }
 
-      // Summarize the result of compiling the C code
-      val compileResult = if (generator.isError) {
-        Left(generator.getDiagnostics) // C compilation diagnostics
-      } else {
-        // Create a processor for running the executable
-        val processor = new DaffodilCTDMLDFDLProcessor(os.Path(executable))
-        // Although we return C compilation diagnostics to TDMLRunner, TDMLRunner
-        // won't do anything with them in its usual path
-        Right((generator.getDiagnostics, processor))
-      }
+      // Summarize the result of generating and compiling the C code. Errors
+      // are reported both by throwing a Diagnostic (e.g. an SDE for a feature
+      // that cannot be generated) and via the generator diagnostics; catch
+      // thrown diagnostics so the TDML runner can match them against expected
+      // errors.
+      val compileResult =
+        try {
+          val codeDir = generator.generateCode(tempDir.toString)
+
+          // Compile the C code into an executable
+          val executable = generator.compileCode(codeDir)
+
+          if (generator.isError) {
+            Left(generator.getDiagnostics) // C compilation diagnostics
+          } else {
+            // Create a processor for running the executable
+            val processor = new DaffodilCTDMLDFDLProcessor(os.Path(executable))
+            // Although we return C compilation diagnostics to TDMLRunner, TDMLRunner
+            // won't do anything with them in its usual path
+            Right((generator.getDiagnostics, processor))
+          }
+        } catch {
+          case d: Diagnostic => Left(java.util.List.of[api.Diagnostic](d))
+        }
       compileResult
     }
     res

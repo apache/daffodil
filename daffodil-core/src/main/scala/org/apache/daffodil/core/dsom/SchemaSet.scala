@@ -707,7 +707,8 @@ class TransitiveClosureSchemaComponents private () extends TransitiveClosure[Sch
     val misc: SSC = sc match {
       case eb: ElementBase => {
         eb.optPrefixLengthElementDecl.toSeq ++
-          eb.optRepTypeElementDecl.toSeq
+          eb.optRepTypeElementDecl.toSeq ++
+          eb.optStopValueElementDecl.toSeq
       }
       case _ => Seq()
     }

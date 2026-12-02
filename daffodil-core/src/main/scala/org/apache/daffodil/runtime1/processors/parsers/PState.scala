@@ -419,6 +419,30 @@ final class PState private (
   }
 
   /**
+   * Captures the current state, including the infoset, but without creating a point of
+   * uncertainty: unlike the mark created by createPointOfUncertainty, this one is not put
+   * on the stack of points of uncertainty, so it does not participate in backtracking and
+   * is never resolved by a discriminator or initiated content.
+   *
+   * Use the mark's restoreInfoset method to undo only the changes a parse made to the
+   * infoset, keeping every other side effect of that parse (the position in the data
+   * stream, variable settings, and so on), then discard the mark with discardInfosetMark.
+   *
+   * This is how the terminating occurrence of a dfdl:occursCountKind='stopValue' array is
+   * removed from the infoset; like the parsers of quasi elements (see
+   * WithDetachedParser), it parses something that must not remain in the infoset.
+   */
+  def createInfosetMark(markID: String, context: RuntimeData): PState.Mark = {
+    mark(markID, context)
+  }
+
+  /**
+   * Discards a mark created by createInfosetMark, keeping everything that happened since
+   * it was created.
+   */
+  def discardInfosetMark(m: PState.Mark): Unit = discard(m)
+
+  /**
    * Reset to the point of uncertainty created by withPointOfUncertainty. This
    * also discards the point of uncertainty. Once called, the pou variable
    * should no longer be used. If it is possible a child parser resolved this

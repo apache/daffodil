@@ -247,10 +247,23 @@
   </tdml:parserTestCase>
 
   <!--
-      Codegen backends cannot parse stopValueElement; generating C code for it fails with
-      "Code generation not supported for: RepOrderedStopValueSequenceChild"
-
-      daffodil generate c -r stopValueElement -s variablelen.dfdl.xsd
+      The DaffodilC implementation cannot yet generate code for
+      occursCountKind='stopValue' arrays; generating C code for the stopValueElement
+      fails with "Code generation not supported for:
+      RepOrderedStopValueSequenceChild"
   -->
+  <tdml:parserTestCase
+    implementations="daffodilC"
+    model="variablelen.dfdl.xsd"
+    name="stopValue_c"
+    root="stopValueElement">
+    <tdml:document>
+      <tdml:documentPart type="file">data/variablelen.stopValue.dat</tdml:documentPart>
+    </tdml:document>
+    <tdml:errors>
+      <tdml:error>Code generation not supported for:</tdml:error>
+      <tdml:error>RepOrderedStopValueSequenceChild</tdml:error>
+    </tdml:errors>
+  </tdml:parserTestCase>
 
 </tdml:testSuite>
