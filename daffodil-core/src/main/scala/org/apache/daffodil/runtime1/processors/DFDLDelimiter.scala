@@ -39,6 +39,17 @@ object DelimiterLocation extends Enum {
   case object Remote extends Type
 }
 
+object Delimiter {
+  // Pre-compiled RegEx patterns for finding character classes, shared by all
+  // Delimiter instances as they are immutable and thread safe. They must stay until
+  // char class entities are removed, or one could be created artificially.
+  private val NL = Pattern.compile("(NL);", Pattern.MULTILINE)
+  private val WSP = Pattern.compile("(WSP);", Pattern.MULTILINE)
+  private val WSP_Plus = Pattern.compile("(WSP\\+);", Pattern.MULTILINE)
+  private val WSP_Star = Pattern.compile("(WSP\\*);", Pattern.MULTILINE)
+  private val ES = Pattern.compile("(ES);", Pattern.MULTILINE)
+}
+
 class Delimiter {
   var delimiterStr: String = "" // String representation of delimiter Ex. "%WSP;,%WSP*;"
 
@@ -48,17 +59,7 @@ class Delimiter {
 
   var delimRegExParseDelim: String = "" // Regex to actually parse the entire delimiter
 
-  // Pre-compiled RegEx patterns for finding character classes
-  //
-  // You might thing those would be gone by now, but they actually can't be. They have
-  // to be removed only when the char class entities have been removed.
-  // Otherwise you can artificially create a char class entity.
-  //
-  private lazy val NL = Pattern.compile("(NL);", Pattern.MULTILINE)
-  private lazy val WSP = Pattern.compile("(WSP);", Pattern.MULTILINE)
-  private lazy val WSP_Plus = Pattern.compile("(WSP\\+);", Pattern.MULTILINE)
-  private lazy val WSP_Star = Pattern.compile("(WSP\\*);", Pattern.MULTILINE)
-  private lazy val ES = Pattern.compile("(ES);", Pattern.MULTILINE)
+  import Delimiter.*
 
   override def toString(): String = {
     return "Delimiter[" + delimiterStr + "]"

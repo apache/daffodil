@@ -17,9 +17,11 @@
 
 package org.apache.daffodil.io
 
+import java.io.ByteArrayInputStream
 import java.nio.ByteBuffer
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -256,12 +258,69 @@ class TestBucketingInputSource {
     assertEquals(6, bis.get())
     assertEquals(-1, bis.get())
   }
+
+  // It is asked for often, so it is not summed over the buckets, and must still be
+  // exactly the bytes read from the stream that are at or after the position.
+  @Test def testKnownBytesAvailable(): Unit = {
+    val bytes = Array.tabulate[Byte](100)(_.toByte)
+    for (bucketSizeExponent <- Seq(0, 1, 2, 3, 5)) {
+      val counting = new ByteArrayInputStream(bytes)
+      val source = new BucketingInputSource(counting, bucketSizeExponent)
+      def check(what: String): Unit = {
+        assertEquals(
+          s"bucket size 2^$bucketSizeExponent, $what",
+          (bytes.length - counting.available()) - source.position(),
+          source.knownBytesAvailable()
+        )
+      }
+      check("at the start")
+      assertTrue(source.areBytesAvailable(5))
+      check("after making 5 bytes available")
+      for (_ <- 0 until 3) {
+        source.get()
+      }
+      check("after reading 3")
+      assertTrue(source.areBytesAvailable(40))
+      check("after making 40 available")
+      for (_ <- 0 until 20) {
+        source.get()
+      }
+      check("after reading 20 more")
+      source.position(7)
+      check("after going back to 7")
+      assertTrue(source.areBytesAvailable(70))
+      check("after making 70 available from there")
+      source.position(60)
+      check("after going to 60")
+      while (source.get() >= 0) {}
+      check("at the end")
+      assertEquals(0L, source.knownBytesAvailable())
+    }
+  }
 }
 
 class TestByteBufferInputSource {
 
   val data = Array[Byte](0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3,
     4, 5, 6, 7, 8, 9)
+
+  @Test def testByteBufferInputSourceReset(): Unit = {
+    val bis = new ByteBufferInputSource(ByteBuffer.wrap(data, 0, 5))
+    assertEquals(0, bis.get())
+    assertEquals(1, bis.get())
+
+    // The new buffer is read from its position, which is index 0.
+    val other = ByteBuffer.wrap(Array[Byte](9, 8, 7, 6, 5))
+    other.position(2)
+    bis.reset(other)
+    assertEquals(0, bis.position())
+    assertEquals(3, bis.knownBytesAvailable())
+    assertEquals(7, bis.get())
+    assertEquals(6, bis.get())
+    assertEquals(5, bis.get())
+    assertEquals(-1, bis.get())
+    assertEquals(3, bis.position())
+  }
 
   @Test def testByteBufferInputSource1(): Unit = {
     val bb = ByteBuffer.wrap(data)

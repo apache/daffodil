@@ -25,37 +25,53 @@ trait PaddingRuntimeMixin {
   protected def justificationTrim: TextJustificationType.Type
   protected def parsingPadChar: MaybeChar
 
-  private def removeRightPadding(str: String): String = {
-    // must have a pad character if we are removing padding
-    Assert.invariant(parsingPadChar.isDefined)
-    val padChar = parsingPadChar.get
-    var index = str.length - 1
-    while (index >= 0 && str(index) == padChar) {
-      index -= 1
-    }
-    str.substring(0, index + 1)
+  /**
+   * The index of the first character of cs that is left after removing the
+   * padding in front of it, if there is some to remove.
+   */
+  private def indexAfterLeftPadding(cs: CharSequence): Int = justificationTrim match {
+    case TextJustificationType.Right | TextJustificationType.Center =>
+      // must have a pad character if we are removing padding
+      Assert.invariant(parsingPadChar.isDefined)
+      val padChar = parsingPadChar.get
+      var index = 0
+      while (index < cs.length && cs.charAt(index) == padChar) {
+        index += 1
+      }
+      index
+    case TextJustificationType.Left | TextJustificationType.None => 0
   }
 
-  private def removeLeftPadding(str: String): String = {
-    // must have a pad character if we are removing padding
-    Assert.invariant(parsingPadChar.isDefined)
-    val padChar = parsingPadChar.get
-    var index = 0
-    while (index < str.length && str(index) == padChar) {
-      index += 1
+  /**
+   * The index after the last character of cs that is left after removing the
+   * padding after it, if there is some to remove. This is not before start.
+   */
+  private def indexAfterRightPadding(cs: CharSequence, start: Int): Int =
+    justificationTrim match {
+      case TextJustificationType.Left | TextJustificationType.Center =>
+        Assert.invariant(parsingPadChar.isDefined)
+        val padChar = parsingPadChar.get
+        var end = cs.length
+        while (end > start && cs.charAt(end - 1) == padChar) {
+          end -= 1
+        }
+        end
+      case TextJustificationType.Right | TextJustificationType.None => cs.length
     }
-    str.substring(index)
-  }
 
-  private def removePadding(str: String): String = removeRightPadding(removeLeftPadding(str))
-
-  def trimByJustification(str: String): String = {
-    val result = justificationTrim match {
-      case TextJustificationType.None => str
-      case TextJustificationType.Right => removeLeftPadding(str)
-      case TextJustificationType.Left => removeRightPadding(str)
-      case TextJustificationType.Center => removePadding(str)
+  /**
+   * Removes the padding that the justification calls for. A field that is still
+   * in a StringBuilder is copied into a String once, rather than once for the
+   * String and again for the substring that removes the padding, and a String
+   * is not copied at all unless there is padding to remove.
+   */
+  def trimByJustification(cs: CharSequence): String = {
+    val start = indexAfterLeftPadding(cs)
+    val end = indexAfterRightPadding(cs, start)
+    if (start == 0 && end == cs.length) {
+      cs.toString
+    } else {
+      cs.subSequence(start, end).toString
     }
-    result
   }
 }

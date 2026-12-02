@@ -84,25 +84,38 @@ class DelimiterTextParser(
     res
   }
 
-  private def didNotFindExpectedDelimiter(foundDelimiter: ParseResult, start: PState): Unit = {
-    val localDelims = localDelimiters(start)
-    val foundDFA = foundDelimiter.matchedDFAs(0)
-    PE(
-      start,
+  /**
+   * The message for finding an enclosing delimiter. Its text is only worked out if
+   * the message is formatted, which it rarely is.
+   */
+  private final class EnclosingDelimiterFound(
+    found: DFADelimiter,
+    localDelims: ArrayBuffer[DFADelimiter]
+  ) {
+    override def toString: String = {
       """Found enclosing delimiter: %s during scan for local delimiter(s): %s.
-         | The expected delimiter(s) were: %s.
-         | The enclosing delimiter was from %s %s.
-         |""".stripMargin,
-      foundDFA.strForDiagnostic,
-      localDelims.map { d => d.strForDiagnostic }.mkString(", "),
-      localDelims
-        .map { d =>
-          s"  ${d.delimType.toString} ${d.strForDiagnostic} from ${d.location} ${d.location.locationDescription}."
-        }
-        .mkString("\n", "\n", ""),
-      foundDFA.location,
-      foundDFA.location.locationDescription
-    )
+        | The expected delimiter(s) were: %s.
+        | The enclosing delimiter was from %s %s.
+        |""".stripMargin.format(
+        found.strForDiagnostic,
+        localDelims.map { d => d.strForDiagnostic }.mkString(", "),
+        localDelims
+          .map { d =>
+            s"  ${d.delimType.toString} ${d.strForDiagnostic} from ${d.location} ${d.location.locationDescription}."
+          }
+          .mkString("\n", "\n", ""),
+        found.location,
+        found.location.locationDescription
+      )
+    }
+  }
+
+  private def didNotFindExpectedDelimiter(foundDelimiter: ParseResult, start: PState): Unit = {
+    // This is routine, as it is how an array or optional element ends when what
+    // follows is an enclosing delimiter, and the message is rarely used. The
+    // delimiters in scope now are not the ones in scope later, so take those now.
+    val localDelims = localDelimiters(start)
+    PE(start, "%s", new EnclosingDelimiterFound(foundDelimiter.matchedDFAs(0), localDelims))
   }
 
   override def parse(start: PState): Unit = {

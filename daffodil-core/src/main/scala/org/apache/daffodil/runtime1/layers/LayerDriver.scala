@@ -45,6 +45,10 @@ import passera.unsigned.ULong
  * Mandatory factory to create and initialize the layer driver object.
  */
 object LayerDriver {
+
+  // Any modest size will do, as it only sets how many bytes are read at a time.
+  private val DrainBufferSize = 8192
+
   def apply(state: ParseOrUnparseState, lrd: LayerRuntimeData): LayerDriver = {
     val lvr =
       state.dataProc.get.ssrd.getLayerVarsRuntime(lrd) // could fail if layer not SPI loaded
@@ -129,6 +133,8 @@ class LayerDriver private (val layer: Layer) {
    */
   val mandatoryLayerAlignmentInBits: Int = 8
 
+  private var layerInput: InputStream = _
+
   final def addInputLayer(s: InputSourceDataInputStream): InputSourceDataInputStream = {
     val jis = wrapJavaInputStream(s)
     // This wrapLayerInput could fail via a throw. It's calling layer code.
@@ -136,11 +142,23 @@ class LayerDriver private (val layer: Layer) {
     // This assured close thing is just in case the user's layer stream doesn't propagate
     // the close. That would be incorrect of it, but we want to tolerate that not happening.
     val decodedInputStream = new ThrowProtectedAssuredCloseInputStream(wrapped, jis)
+    layerInput = decodedInputStream
     val newDIS = InputSourceDataInputStream(decodedInputStream)
     // must initialize priorBitOrder
     newDIS.cst.setPriorBitOrder(BitOrder.MostSignificantBitFirst)
     newDIS.setDebugging(s.areDebugging)
     newDIS
+  }
+
+  /**
+   * Reads what the parse left of the layer to its end, which is what makes a layer
+   * that checks its data at the end, such as a trailer, do so. The parse may not
+   * have read that far, as it reads only what it needs. Errors are handled as for
+   * any other read of the layer.
+   */
+  final def finishInputLayer(): Unit = {
+    val buffer = new Array[Byte](LayerDriver.DrainBufferSize)
+    while (layerInput.read(buffer) >= 0) {}
   }
 
   /**
