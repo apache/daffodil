@@ -112,11 +112,9 @@ abstract class InputSource {
   def areBytesAvailable(nBytes: Long): Boolean
 
   /**
-   * Return the number of currently available bytes.
-   *
-   * This should not be used to determine the length of the data, as more bytes
-   * may become available in the future. This should really only be used for
-   * debug or diagnostic purposes.
+   * Return the number of bytes available from the current position without
+   * waiting for more data. It is asked for often, so must be cheap, and is used
+   * to decide how far to decode ahead. It is not the length of the data.
    */
   def knownBytesAvailable(): Long
 
@@ -416,24 +414,13 @@ class BucketingInputSource(
   }
 
   /**
-   * Calculate how many bytes are currently buffered starting from the current
-   * position
+   * How many bytes are currently buffered starting from the current position
    */
   def knownBytesAvailable(): Long = {
-    var available = 0L
-    val curBucketIndex = getBucketIndex(curBytePosition0b)
-    val curByteIndex = getByteIndex(curBytePosition0b)
-
-    var i = curBucketIndex
-    while (i < buckets.length) {
-      val startByteIndex = if (i == curBucketIndex) curByteIndex else 0
-      val endByteIndex = if (i == buckets.length - 1) bytesFilledInLastBucket else bucketSize
-      val bytesAvailableInBucket = endByteIndex - startByteIndex
-      available += bytesAvailableInBucket
-      i += 1
-    }
-
-    available
+    // The bytes read from the stream so far, not all of it, that are at or after
+    // the current position. It is called often enough, with a lot of data
+    // buffered, that it must not add up the buckets.
+    Math.max(totalBytesBucketed - curBytePosition0b, 0L)
   }
 
   /**
@@ -578,9 +565,18 @@ class BucketingInputSource(
 
 class ByteBufferInputSource(byteBuffer: ByteBuffer) extends InputSource {
 
-  private val bb = byteBuffer.asReadOnlyBuffer
+  private var bb = byteBuffer.asReadOnlyBuffer
 
-  private val positionOffset = bb.position()
+  private var positionOffset = bb.position()
+
+  /**
+   * Makes this read another ByteBuffer, from its current position, as if it had
+   * been made for it, so a stream that reads it can be used again.
+   */
+  def reset(newBuffer: ByteBuffer): Unit = {
+    bb = newBuffer.asReadOnlyBuffer
+    positionOffset = bb.position()
+  }
 
   def areBytesAvailable(nBytes: Long): Boolean = {
     bb.remaining >= nBytes

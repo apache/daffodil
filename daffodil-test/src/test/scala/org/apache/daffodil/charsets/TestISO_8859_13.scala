@@ -35,6 +35,9 @@ object BitsCharsetTest_ISO_8859_13 extends BitsCharsetJava {
 
 class BitsCharsetTest_Decoder_ISO_8859_13 extends BitsCharsetDecoderByteSize {
 
+  // A character depends only on its byte, so characters decoded can be kept and read again.
+  override def isRepeatable: Boolean = true
+
   val decodeString = {
     val bytes = ByteBuffer.wrap((0 to 255).map { _.toByte }.toArray)
     Charset.forName("ISO-8859-13").newDecoder().decode(bytes).toString

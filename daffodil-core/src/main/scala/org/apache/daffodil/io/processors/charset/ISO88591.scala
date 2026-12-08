@@ -29,6 +29,18 @@ object BitsCharsetISO88591 extends BitsCharsetJava {
 
 class BitsCharsetDecoderISO88591 extends BitsCharsetDecoderByteSize {
 
+  // Reads whole bytes, so byte order and bit order do not matter
+  override def ignoresByteOrderAndBitOrder: Boolean = true
+
+  override def isRepeatable: Boolean = true
+
+  protected override def decodeRun(
+    dis: InputSourceDataInputStream,
+    finfo: FormatInfo,
+    chars: java.nio.CharBuffer,
+    bitPositions: java.nio.LongBuffer
+  ): Int = decodeByteRun(dis, chars, bitPositions, 256)
+
   protected override def decodeOneChar(
     dis: InputSourceDataInputStream,
     finfo: FormatInfo

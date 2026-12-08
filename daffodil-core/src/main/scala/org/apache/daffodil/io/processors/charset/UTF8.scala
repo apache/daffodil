@@ -28,6 +28,25 @@ object BitsCharsetUTF8 extends BitsCharsetJava {
 
 class BitsCharsetDecoderUTF8 extends BitsCharsetDecoderCreatesSurrogates {
 
+  // Reads whole bytes, so byte order and bit order do not matter
+  override def ignoresByteOrderAndBitOrder: Boolean = true
+
+  override def isRepeatable: Boolean = true
+
+  // A byte below 0x80 is a character by itself, but the second half of a
+  // surrogate pair that was already read must come out first.
+  protected override def decodeRun(
+    dis: InputSourceDataInputStream,
+    finfo: FormatInfo,
+    chars: java.nio.CharBuffer,
+    bitPositions: java.nio.LongBuffer
+  ): Int =
+    if (hasUnreturnedChar) {
+      0
+    } else {
+      decodeByteRun(dis, chars, bitPositions, 128)
+    }
+
   protected override def decodeOneUnicodeChar(
     dis: InputSourceDataInputStream,
     finfo: FormatInfo

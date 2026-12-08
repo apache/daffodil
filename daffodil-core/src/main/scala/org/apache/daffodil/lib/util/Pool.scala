@@ -48,6 +48,14 @@ trait Poolable {
   private var poolDebugLabel_ : String = null
   final def setPoolDebugLabel(debugLabel: String): Unit = { poolDebugLabel_ = debugLabel }
   final def poolDebugLabel: String = poolDebugLabel_
+
+  /**
+   * True while checked out of its pool. Kept on the instance so the pool
+   * needs no per-checkout bookkeeping allocation.
+   */
+  private var _poolInUse: Boolean = false
+  private[util] final def setPoolInUse(inUse: Boolean): Unit = { _poolInUse = inUse }
+  private[util] final def poolInUse: Boolean = _poolInUse
 }
 
 trait Pool[T <: Poolable] {
@@ -55,10 +63,12 @@ trait Pool[T <: Poolable] {
   private val pool = new MStackOf[T]
 
   /**
-   * Keeps track of pool objects that have not been freed for debug
-   * purposes.
+   * Every instance this pool has ever allocated, so that the final check can
+   * report the ones that were not returned. Appended to only when a new instance
+   * is made, which happens only when the pool is empty, so this is bounded
+   * by the maximum number of simultaneously outstanding instances.
    */
-  private val inUse = new mutable.HashSet[T]
+  private val allocated = new mutable.ArrayBuffer[T]
 
   private var numOutstanding: Int = 0
 
@@ -68,19 +78,21 @@ trait Pool[T <: Poolable] {
     numOutstanding += 1
     val instance =
       if (pool.isEmpty) {
-        allocate
+        val newInstance = allocate
+        allocated += newInstance
+        newInstance
       } else {
         pool.pop.asInstanceOf[T]
       }
     instance.setPoolDebugLabel(debugLabel)
-    inUse += instance
+    instance.setPoolInUse(true)
     instance
   }
 
   final def returnToPool(thing: T): Unit = {
     numOutstanding -= 1
     pool.push(thing)
-    inUse -= thing
+    thing.setPoolInUse(false)
     // Do Not reset the pool debug label.
     // That way if something is double-returned, we can look at the
     // pool debug label to see what it previously was, as a clue to how
@@ -89,7 +101,7 @@ trait Pool[T <: Poolable] {
   }
 
   final def isInUse(thing: T) = {
-    inUse.contains(thing)
+    thing.poolInUse
   }
 
   /**
@@ -103,7 +115,10 @@ trait Pool[T <: Poolable] {
     if (!(numOutstanding =#= 0)) {
       val msg =
         "Pool " + Misc.getNameFromClass(this) + " leaked " + numOutstanding + " instance(s)." +
-          "\n" + inUse.map { item => "poolDebugLabel = " + item.poolDebugLabel }.mkString("\n")
+          "\n" + allocated
+            .filter(_.poolInUse)
+            .map { item => "poolDebugLabel = " + item.poolDebugLabel }
+            .mkString("\n")
       Assert.invariantFailed(msg)
     }
   }

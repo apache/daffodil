@@ -28,6 +28,18 @@ object BitsCharsetUSASCII extends BitsCharsetJava {
 
 class BitsCharsetDecoderUSASCII extends BitsCharsetDecoderByteSize {
 
+  // Reads whole bytes, so byte order and bit order do not matter
+  override def ignoresByteOrderAndBitOrder: Boolean = true
+
+  override def isRepeatable: Boolean = true
+
+  protected override def decodeRun(
+    dis: InputSourceDataInputStream,
+    finfo: FormatInfo,
+    chars: java.nio.CharBuffer,
+    bitPositions: java.nio.LongBuffer
+  ): Int = decodeByteRun(dis, chars, bitPositions, 128)
+
   override def decodeOneChar(dis: InputSourceDataInputStream, finfo: FormatInfo): Char = {
     val byte = getByte(dis, 0)
     if (byte >= 128) {

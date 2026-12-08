@@ -21,7 +21,6 @@ import java.io.InputStream
 import java.math.BigInteger as JBigInt
 import java.nio.ByteBuffer
 import java.nio.CharBuffer
-import java.nio.LongBuffer
 
 import org.apache.daffodil.api
 import org.apache.daffodil.lib.exceptions.Assert
@@ -56,6 +55,10 @@ object InputSourceDataInputStream {
   def apply(in: InputStream): InputSourceDataInputStream = {
     new InputSourceDataInputStream(new BucketingInputSource(in))
   }
+
+  def apply(source: InputSource): InputSourceDataInputStream = {
+    new InputSourceDataInputStream(source)
+  }
 }
 
 /**
@@ -71,7 +74,6 @@ final class MarkState() extends DataStreamCommonState with DataInputStream.Mark 
   // any members added here must be added to assignFrom below.
   var bitPos0b: Long = 0
   var bitLimit0b: MaybeULong = MaybeULong.Nope
-  val charIteratorState = new InputSourceDataInputStreamCharIteratorState
 
   @inline
   def bytePos0b: Long = bitPos0b >> 3
@@ -80,7 +82,6 @@ final class MarkState() extends DataStreamCommonState with DataInputStream.Mark 
     super.assignFrom(other)
     this.bitPos0b = other.bitPos0b
     this.bitLimit0b = other.bitLimit0b
-    this.charIteratorState.assignFrom(other.charIteratorState)
   }
 
 }
@@ -111,8 +112,26 @@ final class InputSourceDataInputStream private (val inputSource: InputSource)
   }
 
   override final val cst: MarkState = new MarkState
+
+  /** A cache of decoded characters by bit position, so not saved or restored with marks. */
+  val charWindow = new DecodedCharWindow
   val markStack = new MStackOf[MarkState](16)
   val markPool = new MarkPool()
+
+  private lazy val initialState = new MarkState
+
+  /**
+   * Puts the stream back to how it was when made, without moving the input
+   * source. It is for after the input source has been pointed at other data.
+   */
+  def restart(): Unit = {
+    while (!markStack.isEmpty) {
+      markPool.returnToPool(markStack.pop)
+    }
+    cst.assignFrom(initialState)
+    charWindow.clear()
+    charIterator.reset()
+  }
 
   /**
    * Creators of this class are responsible to call close when done.
@@ -819,131 +838,65 @@ final class InputSourceDataInputStream private (val inputSource: InputSource)
 
 }
 
-class InputSourceDataInputStreamCharIteratorState {
-  var bitPositionAtLastFetch0b = 0L
-
-  // CharBuffer and LongBuffer for some amount of cache lookahead
-  var decodedChars = CharBuffer.allocate(8)
-  var bitPositions = LongBuffer.allocate(8)
-
-  var moreDataAvailable: Boolean = true
-
-  def clear(): Unit = {
-    // Set the Buffers for reading with zero data. The iterator will see there
-    // is no cachd decoded chars to read and perform the appropriate actions to
-    // fill it in
-    decodedChars.position(0).limit(0)
-    bitPositions.position(0).limit(0)
-    moreDataAvailable = true
-    bitPositionAtLastFetch0b = 0L
-  }
-
-  def assignFrom(other: InputSourceDataInputStreamCharIteratorState): Unit = {
-    // We are intentionally not saving/restoring any state here. This is
-    // because saving state requires duplicating the long and charbuffers,
-    // which is fairly expensive and can use up alot of memory, especially when
-    // there are lots of points of uncertainties. Instead, the
-    // checkNeedsRefetch method will determine if something changed the
-    // bitPosition (e.g. resetting a mark), and just clear all the internal
-    // state, leading to a redecode of data. This does mean that if we reset
-    // back to a mark we will repeat work that has already been done. But that
-    // should be relatively fast, avoids memory usage, and only takes a penalty
-    // when backtracking rather than every time there is a PoU.
-  }
-}
-
+/**
+ * Reads characters one at a time, or a run at a time, from the stream's window
+ * of decoded characters, decoding more of them when it needs them.
+ */
 class InputSourceDataInputStreamCharIterator(dis: InputSourceDataInputStream)
   extends DataInputStream.CharIterator {
 
   private var finfo: FormatInfo = null
 
   override def reset(): Unit = {
-    dis.cst.charIteratorState.clear()
-    if (finfo != null) {
-      finfo.decoder.reset()
-      finfo = null
-    }
+    // The window is kept. Whether it can be used is decided when the format is set.
+    finfo = null
   }
 
   override def setFormatInfo(_finfo: FormatInfo): Unit = {
+    val window = dis.charWindow
+    if (!window.canReuseFor(_finfo, dis.bitLimit0b)) {
+      window.clear()
+    }
+    // Nothing in a reusable window needs decoder state, so this only discards
+    // state left behind by any other use of the decoder.
+    _finfo.decoder.reset()
     finfo = _finfo
   }
 
   @inline
   private def checkNeedsRefetch(): Unit = {
-    val cis = dis.cst.charIteratorState
-    if (cis.bitPositionAtLastFetch0b != dis.bitPos0b) {
-      // Something outside of the char iterator  moved the bit position since
-      // the last time we fetched data (e.g. backtracking to a previous mark,
-      // in which we do not save/restore this iterator state data). In this
-      // case, all of our cached decoded data is wrong. So lets clear the
-      // iterator state and reset the last fetch state so that more data will
-      // be fetched
-      dis.cst.charIteratorState.clear()
-      dis.cst.charIteratorState.bitPositionAtLastFetch0b = dis.bitPos0b
+    val window = dis.charWindow
+    if (window.expectedBitPos0b != dis.bitPos0b) {
+      // Something outside the iterator moved the bit position, e.g. backtracking to
+      // a mark, which does not restore the window. Continue from there if it is a
+      // character boundary in the window, otherwise clear it so more is fetched.
+      if (!window.seekTo(dis.bitPos0b)) {
+        window.clear()
+      }
+      window.expectedBitPos0b = dis.bitPos0b
     }
   }
 
   private def fetch(): Unit = {
-    val cis = dis.cst.charIteratorState
-    if (cis.moreDataAvailable) {
+    val window = dis.charWindow
+    if (window.moreDataAvailable) {
       val startingBitPos = dis.bitPos0b
-
       if (!dis.align(finfo.encodingMandatoryAlignmentInBits, finfo)) {
-        // failed to align, which means there must be no more data
-        cis.moreDataAvailable = false
+        window.moreDataAvailable = false // we could not align, so there is no more data
       } else {
-        // Need more data--the previous call to deocde only stopped
-        // because we ran out of space in our CharBuffer, so there should
-        // be more data to get and we need to make space. There might
-        // still be some data in the Buffers that haven't been read even
-        // though we need more data (e.g. because of peek2), so compact() the
-        // buffers, which makes more space and flips for putting, then call
-        // decode.
-        val decodedChars = cis.decodedChars
-        val bitPositions = cis.bitPositions
-
-        // we need to pick up decoding where we last left off if there are any
-        // characters still cached. This location is found in the last element
-        // of the bitPositions buffer
-        if (bitPositions.limit() > 0) {
-          val lastFetchBitPositionEnd = bitPositions.get(bitPositions.limit() - 1)
-          dis.setBitPos0b(lastFetchBitPositionEnd)
-        }
-
-        decodedChars.compact()
-        bitPositions.compact()
-
-        val numDecoded = finfo.decoder.decode(dis, finfo, decodedChars, bitPositions)
-
-        // flip for reading
-        decodedChars.flip()
-        bitPositions.flip()
-
-        if (numDecoded == 0) {
-          // ran out of data. If we try to consume more than is currently
-          // available in decodedChars, it's an error
-          cis.moreDataAvailable = false
-        }
-
-        // we have aligned and decoded characters which moves the bit position
-        // ahead, so reset the bit position to before we started the decode.
-        // We'll only update the bit position when characters are actually read
-        // when next() is called
+        window.fill(dis, finfo)
+        // Decoding moved the bit position on, but it only moves as characters are read
         dis.setBitPos0b(startingBitPos)
       }
-    } else {
-      // do nothing, no more data to get
     }
   }
 
   def peek(): Char = {
     checkNeedsRefetch()
-
-    val decodedChars = dis.cst.charIteratorState.decodedChars
-    if (decodedChars.remaining >= 1) {
-      decodedChars.get(decodedChars.position())
-    } else if (dis.cst.charIteratorState.moreDataAvailable) {
+    val window = dis.charWindow
+    if (window.available >= 1) {
+      window.charAt(0)
+    } else if (window.moreDataAvailable) {
       fetch()
       peek()
     } else {
@@ -953,11 +906,10 @@ class InputSourceDataInputStreamCharIterator(dis: InputSourceDataInputStream)
 
   def peek2(): Char = {
     checkNeedsRefetch()
-
-    val decodedChars = dis.cst.charIteratorState.decodedChars
-    if (decodedChars.remaining >= 2) {
-      decodedChars.get(decodedChars.position() + 1)
-    } else if (dis.cst.charIteratorState.moreDataAvailable) {
+    val window = dis.charWindow
+    if (window.available >= 2) {
+      window.charAt(1)
+    } else if (window.moreDataAvailable) {
       fetch()
       peek2()
     } else {
@@ -966,17 +918,47 @@ class InputSourceDataInputStreamCharIterator(dis: InputSourceDataInputStream)
   }
 
   override def hasNext: Boolean = {
-    peek() != -1.toChar
+    decodeAheadUntil(1) >= 1
+  }
+
+  override def decodedCharsAheadCount(): Int = {
+    peek() // decodes more if there are none
+    dis.charWindow.available
+  }
+
+  override def decodeAheadUntil(n: Int): Int = {
+    checkNeedsRefetch()
+    val window = dis.charWindow
+    while (window.available < n && window.moreDataAvailable) {
+      fetch()
+    }
+    window.available
+  }
+
+  override def skip(n: Int): Unit = {
+    if (n > 0) {
+      val window = dis.charWindow
+      Assert.invariant(n <= window.available)
+      val lastBitPos = window.endBitPosOf(n - 1)
+      window.skip(n)
+      dis.setBitPos0b(lastBitPos)
+      window.expectedBitPos0b = lastBitPos
+    }
+  }
+
+  override def charAt(i: Int): Char = dis.charWindow.charAt(i)
+
+  override def consumeInto(sb: scala.collection.mutable.StringBuilder, n: Int): Unit = {
+    val window = dis.charWindow
+    Assert.invariant(n >= 1 && n <= window.available)
+    window.appendTo(sb, n)
+    skip(n)
   }
 
   def next(): Char = {
     Assert.invariant(hasNext)
-
-    val cis = dis.cst.charIteratorState
-    val char = cis.decodedChars.get()
-    val pos = cis.bitPositions.get()
-    dis.setBitPos0b(pos)
-    cis.bitPositionAtLastFetch0b = pos
+    val char = dis.charWindow.charAt(0)
+    skip(1)
     char
   }
 }
