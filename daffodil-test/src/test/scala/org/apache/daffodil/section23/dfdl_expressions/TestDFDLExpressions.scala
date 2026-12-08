@@ -433,6 +433,13 @@ class TestDFDLExpressions2 extends TdmlTests {
   // DFDL-1669
   @Test def test_dfdl_1669_unsignedLong_conversion = test
 
+  // DAFFODIL-3097
+  @Test def unsignedLong_above_long_add = test
+  @Test def unsignedLong_above_long_to_integer = test
+  @Test def unsignedLong_max_to_decimal = test
+  @Test def unsignedLong_add_overflow = test
+  @Test def unsignedLong_to_int_out_of_range = test
+
   // DFDL-1719
   @Test def if_expression_type_01 = test
   @Test def if_expression_type_02 = test

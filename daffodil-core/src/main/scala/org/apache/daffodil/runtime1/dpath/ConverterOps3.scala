@@ -22,6 +22,7 @@ import java.math.BigInteger as JBigInt
 import org.apache.daffodil.lib.util.Misc
 import org.apache.daffodil.lib.util.Numbers.asLong
 import org.apache.daffodil.runtime1.dpath.NodeInfo.PrimType
+import org.apache.daffodil.runtime1.infoset.DataValue.DataValueBigDecimal
 import org.apache.daffodil.runtime1.infoset.DataValue.DataValueBigInt
 import org.apache.daffodil.runtime1.infoset.DataValue.DataValueLong
 import org.apache.daffodil.runtime1.infoset.DataValue.DataValuePrimitive
@@ -80,6 +81,18 @@ case object IntToLong extends Converter {
 case object UnsignedLongToLong extends Converter {
   override def computeValue(a: DataValuePrimitive, dstate: DState): DataValueLong =
     PrimType.Long.fromNumber(a.getBigInt).getLong
+}
+case object UnsignedLongToInteger extends Converter {
+  override def computeValue(a: DataValuePrimitive, dstate: DState): DataValueBigInt =
+    a.getBigInt
+}
+case object UnsignedLongToNonNegativeInteger extends Converter {
+  override def computeValue(a: DataValuePrimitive, dstate: DState): DataValueBigInt =
+    a.getBigInt
+}
+case object UnsignedLongToDecimal extends Converter {
+  override def computeValue(a: DataValuePrimitive, dstate: DState): DataValueBigDecimal =
+    PrimType.Decimal.fromNumber(a.getBigInt).getBigDecimal
 }
 case object UnsignedIntToLong extends Converter {
   override def computeValue(a: DataValuePrimitive, dstate: DState): DataValueLong = a.getLong
