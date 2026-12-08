@@ -177,7 +177,7 @@ case class DFDLTestBit(dataRecipe: CompiledDPath, bitPos1bRecipe: CompiledDPath)
 
   private def testBit(data: Int, bitPos1b: Int): Boolean = {
     // Assume 8-bit
-    val shifted = data >>> (bitPos1b - 1)
+    val shifted = data >>> (8 - bitPos1b) // most significant bit first (DAFFODIL-3113)
     val maskedVal = shifted & 1
     if (maskedVal == 1) true
     else false
@@ -192,15 +192,15 @@ case class DFDLSetBits(bitRecipes: List[CompiledDPath])
 
     Assert.invariant(bitRecipes.length == 8)
     val saved = dstate.currentNode
-    var i = 0
+    var i = 1
     var bitR = bitRecipes
-    while (i < 8) {
+    while (i <= 8) {
       val br = bitR.head
       dstate.setCurrentNode(saved)
       br.run(dstate)
       val currentVal = dstate.intValue
       if (processValue(currentVal)) {
-        byteVal |= 1 << i
+        byteVal |= 1 << (8 - i) // most significant bit first, DAFFODIL-3113
       }
       i += 1
       bitR = bitR.tail
