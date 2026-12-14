@@ -55,7 +55,6 @@ import org.apache.daffodil.io.DataDumper
 import org.apache.daffodil.io.FormatInfo
 import org.apache.daffodil.io.InputSourceDataInputStream
 import org.apache.daffodil.lib.exceptions.Assert
-import org.apache.daffodil.lib.exceptions.NotYetImplementedException
 import org.apache.daffodil.lib.exceptions.UnsuppressableException
 import org.apache.daffodil.lib.externalvars.Binding
 import org.apache.daffodil.lib.externalvars.BindingException
@@ -1014,7 +1013,7 @@ object Main {
     val FileNotFound = Value(2)
     val OutOfMemory = Value(3)
     val BugFound = Value(4)
-    val NotYetImplemented = Value(5)
+    val NotYetImplemented = Value(5) // unused, reserved for backwards compatibility
 
     val ParseError = Value(20)
     val UnparseError = Value(21)
@@ -2064,25 +2063,6 @@ class Main(
     1
   }
 
-  def nyiFound(e: NotYetImplementedException): Int = {
-    STDERR.println("""|
-                      |!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-                      |!!                 Not Yet Implemented                  !!
-                      |!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-                      |
-                      | You are using a feature that is not yet implemented:
-                      |
-                      | %s
-                      |
-                      | You can create a bug and track the progress of this
-                      | feature at:
-                      |
-                      |  https://issues.apache.org/jira/projects/DAFFODIL
-                      |
-                      |""".format(Misc.getSomeMessage(e)).stripMargin)
-    1
-  }
-
   def oomError(e: OutOfMemoryError): Int = {
     STDERR.println("""|
                       |!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -2129,10 +2109,6 @@ class Main(
         case e: ValidatorInitializationException => {
           Logger.log.error(Misc.getSomeMessage(e).get)
           ExitCode.UnableToCreateValidatorError
-        }
-        case e: NotYetImplementedException => {
-          nyiFound(e)
-          ExitCode.NotYetImplemented
         }
         case e: TDMLException => {
           Logger.log.error(Misc.getSomeMessage(e).get)

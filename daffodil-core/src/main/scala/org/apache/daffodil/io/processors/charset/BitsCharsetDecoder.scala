@@ -119,7 +119,7 @@ abstract class BitsCharsetDecoder {
               // back up to before the malformed data occurred
               // dis.setBitPosition(dis.bitPos0b - e.malformedBits)
               // MaybeChar.Nope // TODO: should this rethrow the exception instead? So callers of decode must determine how to handle decode errors
-              Assert.nyi("dfdl:encodingErrorPolicy=\"error\"")
+              Assert.impossible("dfdl:encodingErrorPolicy=\"error\" is not yet implemented")
             }
           }
         }

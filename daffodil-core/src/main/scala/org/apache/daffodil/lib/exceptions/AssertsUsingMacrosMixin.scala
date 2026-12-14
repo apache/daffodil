@@ -50,12 +50,6 @@ trait AssertsUsingMacrosMixin {
    */
   inline def invariant(inline testAbortsIfFalse: Boolean, inline msg: String): Unit =
     ${ invariantMacro2('testAbortsIfFalse, 'msg) }
-
-  inline def notYetImplemented(inline testAbortsIfFalse: Boolean): Unit =
-    ${ notYetImplementedMacro1('testAbortsIfFalse) }
-
-  inline def notYetImplemented(inline testAbortsIfFalse: Boolean, inline msg: String): Unit =
-    ${ notYetImplementedMacro2('testAbortsIfFalse, 'msg) }
 }
 
 /**
@@ -105,32 +99,6 @@ object AssertMacros {
     '{
       if (!($testAbortsIfFalse))
         Assert.abort("Invariant broken: " + $msg + "(" + $testAsStringExpr + ")")
-    }
-  }
-
-  def notYetImplementedMacro1(
-    testThatWillThrowIfTrue: Expr[Boolean]
-  )(using Quotes): Expr[Unit] = {
-    val testAsString: Expr[String] = Expr(testThatWillThrowIfTrue.show)
-
-    '{
-      if ($testThatWillThrowIfTrue) {
-        Assert.nyi($testAsString)
-      }
-    }
-  }
-
-  def notYetImplementedMacro2(
-    testThatWillThrowIfTrue: Expr[Boolean],
-    msg: Expr[String]
-  )(using Quotes): Expr[Unit] = {
-
-    val testAsString: Expr[String] = Expr(testThatWillThrowIfTrue.show)
-
-    '{
-      if ($testThatWillThrowIfTrue) {
-        Assert.nyi($msg + " (" + $testAsString + ")")
-      }
     }
   }
 }
