@@ -29,7 +29,7 @@ object Dependencies {
     ("xerces" % "xercesImpl" % "2.12.2").exclude("xml-apis", "xml-apis"),
     "xml-resolver" % "xml-resolver" % "1.2",
     "commons-io" % "commons-io" % "2.22.0",
-    "com.typesafe.scala-logging" %% "scala-logging" % "3.9.6"
+    "com.typesafe.scala-logging" %% "scala-logging" % "4.0.0"
   )
 
   lazy val slf4jAPI = Seq(
