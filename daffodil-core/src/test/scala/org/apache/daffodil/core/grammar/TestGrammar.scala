@@ -38,8 +38,8 @@ class TestGrammar extends GrammarMixin {
   final override protected def grammarContext = fakeTerm
 
   case class Primitive1(e: Term, guard: Boolean = true) extends Terminal(e, guard) {
-    def parser: Parser = Assert.notYetImplemented()
-    def unparser: Unparser = Assert.notYetImplemented()
+    def parser: Parser = Assert.usageError("test grammar does not support parser")
+    def unparser: Unparser = Assert.usageError("test grammar does not support unparser")
   }
 
   @Test def testBasicTripleSequential(): Unit = {

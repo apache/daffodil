@@ -96,8 +96,6 @@ class UsageException(m: String, th: Throwable) extends UnsuppressableException(m
   def this(m: String) = this(m, null)
 }
 
-class NotYetImplementedException(m: String)
-  extends UnsuppressableException("Not yet implemented: " + m)
 class Abort(m: String, th: Throwable) extends UnsuppressableException(m, th) {
   def this(th: Throwable) = this(null, th)
   def this(m: String) = this(m, null)
@@ -119,7 +117,6 @@ object Assert extends Assert with AssertsUsingMacrosMixin {
 
   // $COVERAGE-OFF$ These unconditional assertions should never get executed by tests.
 
-  def notYetImplemented(): Nothing = Assert.nyi()
   //
   // Throughout this file, specifying return type Nothing
   // gets rid of many spurious (scala compiler bug) dead code
@@ -139,14 +136,6 @@ object Assert extends Assert with AssertsUsingMacrosMixin {
 
   def usageError2(message: String = "Usage error.", testAsString: String): Nothing = {
     usageError("Usage error: " + message + " (" + testAsString + ")")
-  }
-
-  def nyi(info: String): Nothing = {
-    toss(new NotYetImplementedException(info + "\n" + shortBacktrace))
-  }
-
-  def nyi(): Nothing = {
-    toss(new NotYetImplementedException(shortBacktrace))
   }
 
   def abort(message: String = ""): Nothing = {
