@@ -22,6 +22,7 @@ import java.nio.LongBuffer
 
 import org.apache.daffodil.io.DataInputStream.NotEnoughDataException
 import org.apache.daffodil.io.FormatInfo
+import org.apache.daffodil.io.InputSource
 import org.apache.daffodil.io.InputSourceDataInputStream
 import org.apache.daffodil.lib.exceptions.Assert
 import org.apache.daffodil.lib.exceptions.ThinException
@@ -40,6 +41,19 @@ class BitsCharsetDecoderUnalignedCharDecodeException(val bitPos1b: Long) extends
 }
 
 trait BitsCharsetDecoderState
+
+object BitsCharsetDecoder {
+
+  /**
+   * A bulk decode of fewer characters than this has not paid for itself.
+   */
+  val MinWorthwhileRun = 4
+
+  /**
+   * The most characters decoded one at a time before bulk decoding is tried again.
+   */
+  val MaxRunBackoff = 32
+}
 
 abstract class BitsCharsetDecoder {
 
@@ -80,20 +94,56 @@ abstract class BitsCharsetDecoder {
     val charsToDecode = chars.remaining
     var numDecoded = 0
 
+    // A bulk decode that gets only a character or two costs more than it saves, as in
+    // mostly multibyte text. After one, decode some characters one at a time before
+    // trying again, for longer after each one that does not pay off.
+    var charsBeforeNextRun = 0
+    var runBackoff = 1
+
     while (keepDecoding && numDecoded < charsToDecode) {
-      val maybeChar = decodeOneHandleMalformed(dis, finfo)
-      if (maybeChar.isDefined) {
-        chars.put(maybeChar.get)
-        if (bitPositions != null) {
-          bitPositions.put(dis.bitPos0b)
-        }
-        numDecoded += 1
+      if (charsBeforeNextRun > 0) {
+        charsBeforeNextRun -= 1
       } else {
-        keepDecoding = false
+        // Take whatever the decoder can do cheaply in bulk. Anything it can't,
+        // such as a character that needs more care, errors, or data that is not
+        // buffered yet, is decoded one at a time below.
+        val run = decodeRun(dis, finfo, chars, bitPositions)
+        numDecoded += run
+        if (run >= BitsCharsetDecoder.MinWorthwhileRun) {
+          runBackoff = 1
+        } else {
+          charsBeforeNextRun = runBackoff
+          runBackoff = Math.min(runBackoff * 2, BitsCharsetDecoder.MaxRunBackoff)
+        }
+      }
+      if (numDecoded < charsToDecode) {
+        val maybeChar = decodeOneHandleMalformed(dis, finfo)
+        if (maybeChar.isDefined) {
+          chars.put(maybeChar.get)
+          if (bitPositions != null) {
+            bitPositions.put(dis.bitPos0b)
+          }
+          numDecoded += 1
+        } else {
+          keepDecoding = false
+        }
       }
     }
     numDecoded
   }
+
+  /**
+   * Optionally decodes a run of characters cheaper than one at a time, giving
+   * exactly what it would. Stops at anything it can't handle, waits for data only
+   * for the first byte, and returns the count (0 allowed). A decoder that changes
+   * how it decodes one character must also override this.
+   */
+  protected def decodeRun(
+    dis: InputSourceDataInputStream,
+    finfo: FormatInfo,
+    chars: CharBuffer,
+    bitPositions: LongBuffer
+  ): Int = 0
 
   /**
    * Attempts to decode a single char, handling error encoding policy
@@ -128,6 +178,30 @@ abstract class BitsCharsetDecoder {
   }
 
   def reset(): Unit
+
+  /**
+   * True if the decoder has already decoded a character that it has not yet
+   * returned, such as the second half of a surrogate pair, so that the next
+   * character it returns is not read from the data. The decoder must be reset,
+   * or that character returned, before decoding from some other place.
+   */
+  def hasUnreturnedChar: Boolean = false
+
+  /**
+   * True if, once reset, what it gives for a character depends only on the bytes
+   * and the format info, never on what it decoded before. Only then may decoded
+   * characters be kept and read again after the stream is moved back. The default,
+   * false, is the safe answer for a decoder that keeps state of its own.
+   */
+  def isRepeatable: Boolean = false
+
+  /**
+   * True if decoding depends on nothing in the format info but the error policy
+   * and alignment: not byte order, bit order or utf16Width, which may be
+   * expressions not yet evaluable where text is scanned. The default, false, is
+   * the safe answer for a decoder not known to be.
+   */
+  def ignoresByteOrderAndBitOrder: Boolean = false
 }
 
 /**
@@ -164,6 +238,109 @@ abstract class BitsCharsetDecoderByteSize extends BitsCharsetDecoder {
   override def reset(): Unit = {
     // do nothing
   }
+
+  private val runBytes = new Array[Byte](256)
+
+  /**
+   * For encodings where a byte below limitExclusive is a whole character (US-ASCII,
+   * ASCII-range UTF-8, ISO-8859-1; DFDL spec 11), decodes the leading run of such
+   * bytes already buffered, within the bit limit and byte aligned. Errors and
+   * anything else are left to decoding one character at a time.
+   */
+  protected final def decodeByteRun(
+    dis: InputSourceDataInputStream,
+    chars: CharBuffer,
+    bitPositions: LongBuffer,
+    limitExclusive: Int
+  ): Int = {
+    if (!dis.isAligned(8)) {
+      0 // decoding one character reports this
+    } else {
+      val startBitPos0b = dis.bitPos0b
+      val maxBytes = Math.min(chars.remaining.toLong, bytesWithinBitLimit(dis, startBitPos0b))
+      val read =
+        if (maxBytes < 1) {
+          0
+        } else {
+          readRunBytes(dis.inputSource, startBitPos0b / 8, maxBytes, limitExclusive)
+        }
+      if (read == 0) {
+        0
+      } else {
+        val used = putRunChars(read, chars, bitPositions, startBitPos0b, limitExclusive)
+        // we read `read` bytes, so go back to the end of the last one we used
+        dis.setBitPos0b(startBitPos0b + (used.toLong * 8))
+        used
+      }
+    }
+  }
+
+  /** How many whole bytes can be read from the bit position before the bit limit, if any. */
+  private def bytesWithinBitLimit(dis: InputSourceDataInputStream, bitPos0b: Long): Long = {
+    val bitLimit0b = dis.bitLimit0b
+    if (bitLimit0b.isDefined) {
+      (bitLimit0b.get - bitPos0b) / 8
+    } else {
+      Long.MaxValue
+    }
+  }
+
+  /**
+   * Reads the first byte of the run, waiting for it if needed, since decoding needs it
+   * anyway, then only as many more as are already buffered, up to the maximum. Returns
+   * how many were read. If the first byte is not below the limit, it returns 0 and leaves
+   * the source where it started.
+   */
+  private def readRunBytes(
+    source: InputSource,
+    startBytePos0b: Long,
+    maxBytes: Long,
+    limitExclusive: Int
+  ): Int = {
+    val first = source.get()
+    if (first < 0) {
+      0
+    } else if (first >= limitExclusive) {
+      source.position(startBytePos0b)
+      0
+    } else {
+      runBytes(0) = first.toByte
+      val more = Math
+        .min(
+          Math.min(maxBytes - 1L, runBytes.length - 1L),
+          source.knownBytesAvailable()
+        )
+        .toInt
+      if (more > 0 && source.get(runBytes, 1, more)) {
+        1 + more
+      } else {
+        1
+      }
+    }
+  }
+
+  /**
+   * Decodes the bytes at the start of the run that are below the limit, stopping at the
+   * first one that is not. Each character goes into the output, and the bit position
+   * where it ends is recorded too when positions are wanted. Returns how many were decoded.
+   */
+  private def putRunChars(
+    read: Int,
+    chars: CharBuffer,
+    bitPositions: LongBuffer,
+    startBitPos0b: Long,
+    limitExclusive: Int
+  ): Int = {
+    var i = 0
+    while (i < read && (runBytes(i) & 0xff) < limitExclusive) {
+      chars.put((runBytes(i) & 0xff).toChar)
+      if (bitPositions != null) {
+        bitPositions.put(startBitPos0b + ((i + 1).toLong * 8))
+      }
+      i += 1
+    }
+    i
+  }
 }
 
 /**
@@ -198,6 +375,8 @@ abstract class BitsCharsetDecoderCreatesSurrogates extends BitsCharsetDecoderByt
 
   protected def setLowSurrogate(low: Char): Unit = state.lowSurrogate = MaybeChar(low)
 
+  override def hasUnreturnedChar: Boolean = state.lowSurrogate.isDefined
+
   override def reset(): Unit = state.lowSurrogate = MaybeChar.Nope
 }
 
@@ -213,6 +392,12 @@ final class BitsCharsetNonByteSizeDecoder(charset: BitsCharsetNonByteSize)
       }
     charset.codeToChar(code)
   }
+
+  // Text has no byte order (DFDL spec 11.3), and the charset fixes the bit order, which
+  // the schema must agree with.
+  override def ignoresByteOrderAndBitOrder: Boolean = true
+
+  override def isRepeatable: Boolean = true
 
   override def reset(): Unit = {
     // do nothing

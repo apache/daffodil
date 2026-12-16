@@ -28,6 +28,11 @@ object BitsCharsetUTF16BE extends BitsCharsetJava {
 
 class BitsCharsetDecoderUTF16BE extends BitsCharsetDecoderCreatesSurrogates {
 
+  // Reads whole bytes, so byte order and bit order do not matter
+  override def ignoresByteOrderAndBitOrder: Boolean = true
+
+  override def isRepeatable: Boolean = true
+
   protected override def decodeOneUnicodeChar(
     dis: InputSourceDataInputStream,
     finfo: FormatInfo

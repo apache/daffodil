@@ -46,7 +46,7 @@ so boring to read. Use of famous quotes or song lyrics or anything like that
 introduces copyright notice issues, so it is easier to simply make up
 a few lines of pointless text like this.""".replace("\r\n", "\n").replace("\n", " ")
 
-  val GZIPLayer1Schema =
+  def gzipLayer1Schema(terminator: String) =
     SchemaUtils.dfdlTestSchema(
       <xs:include schemaLocation="/org/apache/daffodil/xsd/DFDLGeneralFormat.dfdl.xsd"/>
           <xs:import namespace="urn:org.apache.daffodil.layers.gzip"
@@ -67,7 +67,8 @@ a few lines of pointless text like this.""".replace("\r\n", "\n").replace("\n", 
                         <xs:element name="data">
                           <xs:complexType>
                             <xs:sequence dfdlx:layer="gz:gzip">
-                              <xs:element name="s1" type="xs:string" dfdl:lengthKind="delimited"/>
+                              <xs:element name="s1" type="xs:string" dfdl:lengthKind="delimited"
+                                          dfdl:terminator={terminator}/>
                             </xs:sequence>
                           </xs:complexType>
                         </xs:element>
@@ -84,6 +85,8 @@ a few lines of pointless text like this.""".replace("\r\n", "\n").replace("\n", 
       </xs:element>,
       elementFormDefault = "unqualified"
     )
+
+  val GZIPLayer1Schema = gzipLayer1Schema("")
 
   def makeGZIPData(text: String) = {
     val baos = new ByteArrayOutputStream()
@@ -157,6 +160,34 @@ a few lines of pointless text like this.""".replace("\r\n", "\n").replace("\n", 
       </ex:root>
     val (_, actual) = TestUtils.testBinary(sch, data, areTracing = false)
     XMLUtils.compareAndReport(infoset, actual)
+  }
+
+  /**
+   * A parse that ends at the end of the layer data may not read to the end of the
+   * layer, but must still find that the trailer is wrong.
+   */
+  @Test def testGZIPLayerBadTrailerIsFound(): Unit = {
+    // A terminator ends the parse before the end of the layer data, and whether the
+    // layer is read to its end then depends on how much data there is.
+    val sch = gzipLayer1Schema(";")
+    (1 to 140).foreach { n =>
+      val gzipData = makeGZIPData("x" * (n - 1) + ";")
+      gzipData(gzipData.length - 8) = (gzipData(gzipData.length - 8) ^ 0xff).toByte // CRC
+      val baos = new ByteArrayOutputStream()
+      val dos = new java.io.DataOutputStream(baos)
+      dos.writeInt(gzipData.length)
+      dos.write(gzipData)
+      dos.write("afterGzip".getBytes(StandardCharsets.UTF_8))
+      dos.close()
+      val data = baos.toByteArray
+      val hex = data.map(b => "%02X".format(b & 0xff)).mkString
+      val infoset =
+        <ex:root xmlns:ex={example}>
+          <hex>{hex}</hex>
+        </ex:root>
+      val (_, actual) = TestUtils.testBinary(sch, data, areTracing = false)
+      XMLUtils.compareAndReport(infoset, actual)
+    }
   }
 
   val GZIPLayerErrSchema =

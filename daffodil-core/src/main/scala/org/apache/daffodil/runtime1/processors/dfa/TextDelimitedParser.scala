@@ -131,23 +131,13 @@ abstract class TextDelimitedParserBase(
           // there were no delimiter matches
           if (isDelimRequired) Nope
           else {
-            val fieldValue: Maybe[String] = {
-              val str = fieldReg.resultString.toString
-              // TODO: Performance - avoid this copying of the string. We should be able to trim
-              // on a CharSequence which is a base of both String and StringBuilder
-              // Difficulty is the only common base to String and StringBuilder is CharSequence which is
-              // pretty sparse.
-              val fieldNoPadding = trimByJustification(str)
-              One(fieldNoPadding)
-            }
+            val fieldValue: Maybe[String] =
+              One(trimByJustification(fieldReg.resultString))
             One(new ParseResult(fieldValue, Nope, lmt.longestMatches))
           }
         } else {
-          val fieldValue: Maybe[String] = {
-            val str = fieldReg.resultString.toString // TODO: Performance see above.
-            val fieldNoPadding = trimByJustification(str)
-            One(fieldNoPadding)
-          }
+          val fieldValue: Maybe[String] =
+            One(trimByJustification(fieldReg.resultString))
           val delim: Maybe[String] = {
             One(lmt.longestMatchedString)
           }

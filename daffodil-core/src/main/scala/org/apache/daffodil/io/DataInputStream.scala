@@ -45,7 +45,7 @@ import passera.unsigned.ULong
  * <ul>
  * <li>backtracking
  * <li>regex pattern matching using Java Pattern regexs (for lengthKind pattern and pattern asserts)
- * <li>character-by-character access as needed by our DFA delimiter/escaping
+ * <li>character-by-character access as needed by our delimiter/escape scanning
  * <li>very efficient access to small binary data (64-bits or smaller)
  * <li>alignment and skipping
  * <li>encodingErrorPolicy 'error' and 'replace'
@@ -148,6 +148,41 @@ object DataInputStream {
     def reset(): Unit
 
     def setFormatInfo(fi: FormatInfo): Unit
+
+    /**
+     * The number of characters readable from the current position without
+     * decoding more, after decoding some if there are none. 0 only when there
+     * is no character to read. Does not advance the position.
+     */
+    def decodedCharsAheadCount(): Int
+
+    /**
+     * The character at index i from the current position, for i from 0 up to
+     * but not including the number of characters decoded ahead.
+     *
+     * This does not advance the position in the data stream.
+     */
+    def charAt(i: Int): Char
+
+    /**
+     * Appends the next n characters to the builder and advances past them,
+     * which is the same as calling next() n times. n must be from 1 up to
+     * the number of characters decoded ahead.
+     */
+    def consumeInto(sb: scala.collection.mutable.StringBuilder, n: Int): Unit
+
+    /**
+     * Advances past the next n characters, which is the same as calling next()
+     * n times. n must be from 0 up to the number of characters decoded ahead.
+     */
+    def skip(n: Int): Unit
+
+    /**
+     * Decodes until n characters can be read from the current position, or
+     * the data ends, and returns the number that can be, which is below n only at
+     * the end of the data. Does not advance the position.
+     */
+    def decodeAheadUntil(n: Int): Int
 
     /**
      * Looks ahead 1 into the data. Returns -1.toChar if there is no
@@ -517,7 +552,7 @@ trait DataInputStream extends DataStreamCommon with IOUsingMacrosMixin {
    * system. Reader[Char] can still be used, by encapsulating this iterator to create
    * the chars. However, the only need for scala Reader[Char] was due to use
    * of the scala combinator RegexParsers functionality, which is replaced by
-   * the lookingAt method above. The DFA stuff doesn't actually
+   * the lookingAt method above. The text scanning doesn't actually
    * need a Reader[Char]. It would be happy with this iterator.)
    */
   def asIteratorChar: DataInputStream.CharIterator

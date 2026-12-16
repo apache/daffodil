@@ -18,6 +18,7 @@
 package org.apache.daffodil.io
 
 import java.math.BigInteger as JBigInt
+import java.nio.ByteBuffer
 
 import org.apache.daffodil.lib.exceptions.Assert
 import org.apache.daffodil.lib.util.Maybe
@@ -35,7 +36,8 @@ final class StringDataInputStreamForUnparse extends DataInputStreamImplMixin {
   override final protected val cst = new AnyRef with DataStreamCommonState
 
   var str: String = null
-  var dis: DataInputStream = null
+  var dis: InputSourceDataInputStream = null
+  private var source: ByteBufferInputSource = null
 
   def reset(str: String, finfo: FormatInfo): Unit = {
     this.str = str
@@ -43,7 +45,14 @@ final class StringDataInputStreamForUnparse extends DataInputStreamImplMixin {
     // encoders to convert the string to bytes and support non-byte-size
     // encodings
     val ba = str.getBytes(finfo.encoder.bitsCharset.name)
-    dis = InputSourceDataInputStream(ba)
+    val bytes = ByteBuffer.wrap(ba)
+    if (dis eq null) {
+      source = new ByteBufferInputSource(bytes)
+      dis = InputSourceDataInputStream(source)
+    } else {
+      source.reset(bytes)
+      dis.restart()
+    }
   }
 
   override def asIteratorChar: DataInputStream.CharIterator = {

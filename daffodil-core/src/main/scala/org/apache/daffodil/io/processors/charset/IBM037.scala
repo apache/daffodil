@@ -47,6 +47,11 @@ object BitsCharsetIBM037 extends BitsCharsetJava {
 
 class BitsCharsetDecoderIBM037 extends BitsCharsetDecoderByteSize {
 
+  // Reads whole bytes, so byte order and bit order do not matter
+  override def ignoresByteOrderAndBitOrder: Boolean = true
+
+  override def isRepeatable: Boolean = true
+
   protected override def decodeOneChar(
     dis: InputSourceDataInputStream,
     finfo: FormatInfo

@@ -46,6 +46,9 @@ class LayeredSequenceParser(
       try {
         state.dataInputStream = newDIS
         super.parse(state)
+        if (state.isSuccess) {
+          layerDriver.finishInputLayer()
+        }
       } finally {
         try {
           layerDriver.removeInputLayer(newDIS) // calls layer getters, so can throw
