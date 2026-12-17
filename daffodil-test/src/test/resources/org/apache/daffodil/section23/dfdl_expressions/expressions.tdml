@@ -554,8 +554,8 @@
     <xs:element name="e19">
       <xs:complexType>
         <xs:sequence dfdl:separator=",">
-          <xs:element name="dateTime1" type="xs:dateTime" dfdl:calendarCheckPolicy="lax" dfdl:calendarPatternKind="explicit" dfdl:calendarPattern="MM-dd-yyyy HH:mm:ss"/> 
-          <xs:element name="dateTime2" type="xs:dateTime" dfdl:calendarCheckPolicy="lax" dfdl:calendarPatternKind="explicit" dfdl:calendarPattern="MM-dd-yyyy HH:mm:ss"/> 
+          <xs:element name="dateTime1" type="xs:dateTime" dfdl:calendarCheckPolicy="lax" dfdl:calendarPatternKind="explicit" dfdl:calendarPattern="MM-dd-yyyy G HH:mm:ss"/> 
+          <xs:element name="dateTime2" type="xs:dateTime" dfdl:calendarCheckPolicy="lax" dfdl:calendarPatternKind="explicit" dfdl:calendarPattern="MM-dd-yyyy G HH:mm:ss"/> 
           <xs:element name="oneLTtwo" type="xs:boolean" dfdl:inputValueCalc="{ ../ex:dateTime1 lt ../ex:dateTime2 }"/>
         </xs:sequence>
       </xs:complexType>
@@ -564,8 +564,8 @@
     <xs:element name="e20">
       <xs:complexType>
         <xs:sequence dfdl:separator=",">
-          <xs:element name="dateTime1" type="xs:dateTime" dfdl:calendarCheckPolicy="lax" dfdl:calendarPatternKind="explicit" dfdl:calendarPattern="MM-dd-yyyy HH:mm:ss"/> 
-          <xs:element name="dateTime2" type="xs:dateTime" dfdl:calendarCheckPolicy="lax" dfdl:calendarPatternKind="explicit" dfdl:calendarPattern="MM-dd-yyyy HH:mm:ss"/> 
+          <xs:element name="dateTime1" type="xs:dateTime" dfdl:calendarCheckPolicy="lax" dfdl:calendarPatternKind="explicit" dfdl:calendarPattern="MM-dd-yyyy G HH:mm:ss"/> 
+          <xs:element name="dateTime2" type="xs:dateTime" dfdl:calendarCheckPolicy="lax" dfdl:calendarPatternKind="explicit" dfdl:calendarPattern="MM-dd-yyyy G HH:mm:ss"/> 
           <xs:element name="notEqual" type="xs:boolean" dfdl:inputValueCalc="{ ../ex:dateTime1 ne ../ex:dateTime2 }"/>
         </xs:sequence>
       </xs:complexType>
@@ -574,8 +574,8 @@
     <xs:element name="e21">
       <xs:complexType>
         <xs:sequence dfdl:separator=",">
-          <xs:element name="dateTime1" type="xs:dateTime" dfdl:calendarCheckPolicy="lax" dfdl:calendarPatternKind="explicit" dfdl:calendarPattern="MM-dd-yyyy HH:mm:ss"/> 
-          <xs:element name="dateTime2" type="xs:dateTime" dfdl:calendarCheckPolicy="lax" dfdl:calendarPatternKind="explicit" dfdl:calendarPattern="MM-dd-yyyy HH:mm:ss"/> 
+          <xs:element name="dateTime1" type="xs:dateTime" dfdl:calendarCheckPolicy="lax" dfdl:calendarPatternKind="explicit" dfdl:calendarPattern="MM-dd-yyyy G HH:mm:ss"/> 
+          <xs:element name="dateTime2" type="xs:dateTime" dfdl:calendarCheckPolicy="lax" dfdl:calendarPatternKind="explicit" dfdl:calendarPattern="MM-dd-yyyy G HH:mm:ss"/> 
           <xs:element name="same" type="xs:boolean" dfdl:inputValueCalc="{ ../ex:dateTime1 eq ../ex:dateTime2 }"/>
         </xs:sequence>
       </xs:complexType>
@@ -6089,12 +6089,100 @@ blastoff
   <tdml:parserTestCase name="comparison_operators_30" root="e19"
     model="comparisonOperators" description="Section 23 - DFDL Expressions - DFDL-23-068R1">
 
-    <tdml:document><![CDATA[03-24-1988 04:55:23,03-24-1988 04:55:24]]></tdml:document>
+    <tdml:document><![CDATA[03-24-1988 AD 04:55:23,03-24-1988 AD 04:55:24]]></tdml:document>
     <tdml:infoset>
       <tdml:dfdlInfoset>
         <e19>
           <dateTime1>1988-03-24T04:55:23</dateTime1>
           <dateTime2>1988-03-24T04:55:24</dateTime2>
+          <oneLTtwo>true</oneLTtwo>
+        </e19>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <!--
+     Test Name: comparison_operators_30_bce_years
+        Schema: comparisonOperators
+          Root: e19
+       Purpose: Earlier BCE year is less than later BCE year. The year of an era counts backwards for BCE, so 5 BCE is before 1 BCE.
+  -->
+
+  <tdml:parserTestCase name="comparison_operators_30_bce_years" root="e19"
+    model="comparisonOperators" description="Section 23 - DFDL Expressions - DFDL-23-068R1">
+
+    <tdml:document><![CDATA[03-24-0005 BC 04:55:23,03-24-0001 BC 04:55:23]]></tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <e19>
+          <dateTime1>-0005-03-24T04:55:23</dateTime1>
+          <dateTime2>-0001-03-24T04:55:23</dateTime2>
+          <oneLTtwo>true</oneLTtwo>
+        </e19>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <!--
+     Test Name: comparison_operators_30_bce_years_reversed
+        Schema: comparisonOperators
+          Root: e19
+       Purpose: Later BCE year is not less than earlier BCE year.
+  -->
+
+  <tdml:parserTestCase name="comparison_operators_30_bce_years_reversed" root="e19"
+    model="comparisonOperators" description="Section 23 - DFDL Expressions - DFDL-23-068R1">
+
+    <tdml:document><![CDATA[03-24-0001 BC 04:55:23,03-24-0005 BC 04:55:23]]></tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <e19>
+          <dateTime1>-0001-03-24T04:55:23</dateTime1>
+          <dateTime2>-0005-03-24T04:55:23</dateTime2>
+          <oneLTtwo>false</oneLTtwo>
+        </e19>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <!--
+     Test Name: comparison_operators_30_bce_before_ce
+        Schema: comparisonOperators
+          Root: e19
+       Purpose: A BCE dateTime is less than a CE dateTime.
+  -->
+
+  <tdml:parserTestCase name="comparison_operators_30_bce_before_ce" root="e19"
+    model="comparisonOperators" description="Section 23 - DFDL Expressions - DFDL-23-068R1">
+
+    <tdml:document><![CDATA[03-24-0001 BC 04:55:23,03-24-0001 AD 04:55:23]]></tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <e19>
+          <dateTime1>-0001-03-24T04:55:23</dateTime1>
+          <dateTime2>0001-03-24T04:55:23</dateTime2>
+          <oneLTtwo>true</oneLTtwo>
+        </e19>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <!--
+     Test Name: comparison_operators_30_bce_same_year_month
+        Schema: comparisonOperators
+          Root: e19
+       Purpose: Within the same BCE year, later fields still compare forward: March is before April.
+  -->
+
+  <tdml:parserTestCase name="comparison_operators_30_bce_same_year_month" root="e19"
+    model="comparisonOperators" description="Section 23 - DFDL Expressions - DFDL-23-068R1">
+
+    <tdml:document><![CDATA[03-24-0005 BC 04:55:23,04-24-0005 BC 04:55:23]]></tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <e19>
+          <dateTime1>-0005-03-24T04:55:23</dateTime1>
+          <dateTime2>-0005-04-24T04:55:23</dateTime2>
           <oneLTtwo>true</oneLTtwo>
         </e19>
       </tdml:dfdlInfoset>
@@ -6111,13 +6199,57 @@ blastoff
   <tdml:parserTestCase name="comparison_operators_31" root="e20"
     model="comparisonOperators" description="Section 23 - DFDL Expressions - DFDL-23-068R1">
 
-    <tdml:document><![CDATA[03-24-1988 04:55:23,03-24-1988 04:55:24]]></tdml:document>
+    <tdml:document><![CDATA[03-24-1988 AD 04:55:23,03-24-1988 AD 04:55:24]]></tdml:document>
     <tdml:infoset>
       <tdml:dfdlInfoset>
         <e20>
           <dateTime1>1988-03-24T04:55:23</dateTime1>
           <dateTime2>1988-03-24T04:55:24</dateTime2>
           <notEqual>true</notEqual>
+        </e20>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <!--
+     Test Name: comparison_operators_31_bce_vs_ce
+        Schema: comparisonOperators
+          Root: e20
+       Purpose: The same year number in BCE and CE are not equal.
+  -->
+
+  <tdml:parserTestCase name="comparison_operators_31_bce_vs_ce" root="e20"
+    model="comparisonOperators" description="Section 23 - DFDL Expressions - DFDL-23-068R1">
+
+    <tdml:document><![CDATA[03-24-0005 BC 04:55:23,03-24-0005 AD 04:55:23]]></tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <e20>
+          <dateTime1>-0005-03-24T04:55:23</dateTime1>
+          <dateTime2>0005-03-24T04:55:23</dateTime2>
+          <notEqual>true</notEqual>
+        </e20>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <!--
+     Test Name: comparison_operators_31_bce_same
+        Schema: comparisonOperators
+          Root: e20
+       Purpose: Identical BCE dateTimes are not unequal.
+  -->
+
+  <tdml:parserTestCase name="comparison_operators_31_bce_same" root="e20"
+    model="comparisonOperators" description="Section 23 - DFDL Expressions - DFDL-23-068R1">
+
+    <tdml:document><![CDATA[03-24-0005 BC 04:55:23,03-24-0005 BC 04:55:23]]></tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <e20>
+          <dateTime1>-0005-03-24T04:55:23</dateTime1>
+          <dateTime2>-0005-03-24T04:55:23</dateTime2>
+          <notEqual>false</notEqual>
         </e20>
       </tdml:dfdlInfoset>
     </tdml:infoset>
@@ -6133,13 +6265,57 @@ blastoff
   <tdml:parserTestCase name="comparison_operators_32" root="e21"
     model="comparisonOperators" description="Section 23 - DFDL Expressions - DFDL-23-068R1">
 
-    <tdml:document><![CDATA[03-24-1988 04:55:23,03-24-1988 04:55:23]]></tdml:document>
+    <tdml:document><![CDATA[03-24-1988 AD 04:55:23,03-24-1988 AD 04:55:23]]></tdml:document>
     <tdml:infoset>
       <tdml:dfdlInfoset>
         <e21>
           <dateTime1>1988-03-24T04:55:23</dateTime1>
           <dateTime2>1988-03-24T04:55:23</dateTime2>
           <same>true</same>
+        </e21>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <!--
+     Test Name: comparison_operators_32_bce_same
+        Schema: comparisonOperators
+          Root: e21
+       Purpose: Identical BCE dateTimes are equal.
+  -->
+
+  <tdml:parserTestCase name="comparison_operators_32_bce_same" root="e21"
+    model="comparisonOperators" description="Section 23 - DFDL Expressions - DFDL-23-068R1">
+
+    <tdml:document><![CDATA[03-24-0005 BC 04:55:23,03-24-0005 BC 04:55:23]]></tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <e21>
+          <dateTime1>-0005-03-24T04:55:23</dateTime1>
+          <dateTime2>-0005-03-24T04:55:23</dateTime2>
+          <same>true</same>
+        </e21>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <!--
+     Test Name: comparison_operators_32_bce_vs_ce
+        Schema: comparisonOperators
+          Root: e21
+       Purpose: The same year number in BCE and CE are not equal.
+  -->
+
+  <tdml:parserTestCase name="comparison_operators_32_bce_vs_ce" root="e21"
+    model="comparisonOperators" description="Section 23 - DFDL Expressions - DFDL-23-068R1">
+
+    <tdml:document><![CDATA[03-24-0005 BC 04:55:23,03-24-0005 AD 04:55:23]]></tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <e21>
+          <dateTime1>-0005-03-24T04:55:23</dateTime1>
+          <dateTime2>0005-03-24T04:55:23</dateTime2>
+          <same>false</same>
         </e21>
       </tdml:dfdlInfoset>
     </tdml:infoset>

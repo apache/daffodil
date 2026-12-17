@@ -139,8 +139,16 @@ class TestDFDLExpressions extends TdmlTests {
 
   @Test def comparison_operators_29 = test
   @Test def comparison_operators_30 = test
+  @Test def comparison_operators_30_bce_years = test
+  @Test def comparison_operators_30_bce_years_reversed = test
+  @Test def comparison_operators_30_bce_before_ce = test
+  @Test def comparison_operators_30_bce_same_year_month = test
   @Test def comparison_operators_31 = test
+  @Test def comparison_operators_31_bce_vs_ce = test
+  @Test def comparison_operators_31_bce_same = test
   @Test def comparison_operators_32 = test
+  @Test def comparison_operators_32_bce_same = test
+  @Test def comparison_operators_32_bce_vs_ce = test
   @Test def comparison_operators_33 = test
   @Test def comparison_operators_34 = test
   @Test def comparison_operators_35 = test
@@ -766,8 +774,9 @@ class TestDFDLFunctions extends TdmlTests {
 
   @Test def yearfromdatetime_01 = test
   @Test def yearfromdatetime_02 = test
-  // DAFFODIL-3084
-  @Ignore @Test def yearfromdatetime_03 = test
+  @Test def yearfromdatetime_03 = test
+  @Test def yearfromdatetime_04 = test
+  @Test def yearfromdatetime_05 = test
   @Test def monthfromdatetime_01 = test
   @Test def monthfromdatetime_02 = test
   @Test def dayfromdatetime_01 = test
@@ -789,11 +798,11 @@ class TestDFDLFunctions extends TdmlTests {
   @Test def xfromdatetime_02 = test
   @Test def xfromdatetime_03 = test
   @Test def xfromdatetime_04 = test
+  @Test def xfromdatetime_05 = test
 
   @Test def yearfromdate_01 = test
   @Test def yearfromdate_02 = test
-  // DAFFODIL-3084
-  @Ignore @Test def yearfromdate_03 = test
+  @Test def yearfromdate_03 = test
   @Test def monthfromdate_01 = test
   @Test def monthfromdate_02 = test
   @Test def dayfromdate_01 = test
