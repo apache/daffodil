@@ -139,8 +139,16 @@ class TestDFDLExpressions extends TdmlTests {
 
   @Test def comparison_operators_29 = test
   @Test def comparison_operators_30 = test
+  @Test def comparison_operators_30_bce_years = test
+  @Test def comparison_operators_30_bce_years_reversed = test
+  @Test def comparison_operators_30_bce_before_ce = test
+  @Test def comparison_operators_30_bce_same_year_month = test
   @Test def comparison_operators_31 = test
+  @Test def comparison_operators_31_bce_vs_ce = test
+  @Test def comparison_operators_31_bce_same = test
   @Test def comparison_operators_32 = test
+  @Test def comparison_operators_32_bce_same = test
+  @Test def comparison_operators_32_bce_vs_ce = test
   @Test def comparison_operators_33 = test
   @Test def comparison_operators_34 = test
   @Test def comparison_operators_35 = test

@@ -29,9 +29,15 @@ object DFDLCalendarOrder extends Enumeration {
   type DFDLCalendarOrder = Value
   val P_LESS_THAN_Q, P_GREATER_THAN_Q, P_EQUAL_Q, P_NOT_EQUAL_Q = Value
 
+  /**
+   * Fields compared in order, most significant first, after the year. The year
+   * is not included because it is compared separately using
+   * DFDLCalendar.signedYear. The YEAR field is a year-of-era, which counts
+   * backwards in time for BCE, so it can't be compared directly. The era
+   * does not need to be compared separately since the sign of signedYear
+   * accounts for it.
+   */
   val fieldsForComparison = Array(
-    Calendar.ERA,
-    Calendar.YEAR,
     Calendar.MONTH,
     Calendar.DAY_OF_MONTH,
     Calendar.HOUR_OF_DAY,
@@ -136,25 +142,49 @@ trait OrderedCalendar { self: DFDLCalendar =>
     Assert.invariant(!p.hasTimeZone || p.calendar.getTimeZone == TimeZone.GMT_ZONE)
     Assert.invariant(!q.hasTimeZone || q.calendar.getTimeZone == TimeZone.GMT_ZONE)
 
-    fieldsForComparison
-      .map { field =>
-        val hasP = p.calendar.isSet(field)
-        val hasQ = q.calendar.isSet(field)
-
-        if (!hasP && !hasQ) {
-          None
-        } else if (hasP ^ hasQ) {
-          Some(DFDLCalendarOrder.P_NOT_EQUAL_Q)
-        } else {
-          val pVal = p.calendar.get(field)
-          val qVal = q.calendar.get(field)
-          if (pVal < qVal) Some(DFDLCalendarOrder.P_LESS_THAN_Q)
-          else if (pVal > qVal) Some(DFDLCalendarOrder.P_GREATER_THAN_Q)
-          else None
-        }
+    // Returns None if the values are equal or both missing, so comparison
+    // should continue with the next field
+    def compareField(
+      hasP: Boolean,
+      hasQ: Boolean,
+      pVal: => Int,
+      qVal: => Int
+    ): Option[DFDLCalendarOrder] = {
+      if (!hasP && !hasQ) None
+      else if (hasP ^ hasQ) Some(DFDLCalendarOrder.P_NOT_EQUAL_Q)
+      else {
+        // by-name parameters are evaluated on every use, so evaluate them
+        // once here, and only now that we know the values are set
+        val pv = pVal
+        val qv = qVal
+        if (pv < qv) Some(DFDLCalendarOrder.P_LESS_THAN_Q)
+        else if (pv > qv) Some(DFDLCalendarOrder.P_GREATER_THAN_Q)
+        else None
       }
-      .find(_.isDefined) // lazily stops at first Some(...)
-      .flatten
+    }
+
+    // The year is compared as a signed year rather than the raw YEAR field
+    // since that is a year-of-era and counts backwards for BCE
+    val yearOrder = compareField(
+      p.calendar.isSet(Calendar.YEAR),
+      q.calendar.isSet(Calendar.YEAR),
+      p.signedYear,
+      q.signedYear
+    )
+
+    yearOrder
+      .orElse {
+        fieldsForComparison.iterator
+          .map { field =>
+            compareField(
+              p.calendar.isSet(field),
+              q.calendar.isSet(field),
+              p.calendar.get(field),
+              q.calendar.get(field)
+            )
+          }
+          .collectFirst { case Some(order) => order }
+      }
       .getOrElse(DFDLCalendarOrder.P_EQUAL_Q)
   }
 }
