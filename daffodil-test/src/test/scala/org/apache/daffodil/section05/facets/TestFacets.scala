@@ -272,4 +272,7 @@ class TestFacetsValidate extends TdmlTests {
   @Test def doubleMaxExclusivePosINFFail = test
   @Test def doubleMaxExclusiveNegINFPass = test
   @Test def doubleMaxExclusiveNegativeZeroFail = test
+  @Test def integerLongBoundsMax = test
+  @Test def integerLongBoundsMin = test
+  @Test def integerLongBoundsOverMaxFail = test
 }

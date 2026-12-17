@@ -28,57 +28,57 @@ trait Facets { self: Restriction =>
 
   private def retrieveFacetValueFromRestrictionBase(
     xml: Node,
-    facetName: Facet.Type
+    facetName: String
   ): String = {
-    val res = xml \\ "restriction" \ facetName.toString() \ "@value"
+    val res = xml \\ "restriction" \ facetName \ "@value"
     if (res.length > 0) res.head.text else ""
   }
 
   private def retrieveFacetValuesFromRestrictionBase(
     xml: Node,
-    facetName: Facet.Type
+    facetName: String
   ): Seq[String] = {
-    val res = xml \\ "restriction" \ facetName.toString() \\ "@value"
+    val res = xml \\ "restriction" \ facetName \\ "@value"
     val ret = if (res.length > 0) res.map(n => n.text).toList else List.empty
     ret
   }
   private def enumeration(xml: Node): Seq[String] = {
-    retrieveFacetValuesFromRestrictionBase(xml, Facet.enumeration)
+    retrieveFacetValuesFromRestrictionBase(xml, "enumeration")
   }
   private def fractionDigits(xml: Node): String = {
-    retrieveFacetValueFromRestrictionBase(xml, Facet.fractionDigits)
+    retrieveFacetValueFromRestrictionBase(xml, "fractionDigits")
   }
   private def length(xml: Node): String = {
-    retrieveFacetValueFromRestrictionBase(xml, Facet.length)
+    retrieveFacetValueFromRestrictionBase(xml, "length")
   }
   private def maxExclusive(xml: Node): String = {
-    retrieveFacetValueFromRestrictionBase(xml, Facet.maxExclusive)
+    retrieveFacetValueFromRestrictionBase(xml, "maxExclusive")
   }
   private def maxInclusive(xml: Node): String = {
-    retrieveFacetValueFromRestrictionBase(xml, Facet.maxInclusive)
+    retrieveFacetValueFromRestrictionBase(xml, "maxInclusive")
   }
   private def maxLength(xml: Node): String = {
-    retrieveFacetValueFromRestrictionBase(xml, Facet.maxLength)
+    retrieveFacetValueFromRestrictionBase(xml, "maxLength")
   }
   private def minExclusive(xml: Node): String = {
-    retrieveFacetValueFromRestrictionBase(xml, Facet.minExclusive)
+    retrieveFacetValueFromRestrictionBase(xml, "minExclusive")
   }
   private def minInclusive(xml: Node): String = {
-    retrieveFacetValueFromRestrictionBase(xml, Facet.minInclusive)
+    retrieveFacetValueFromRestrictionBase(xml, "minInclusive")
   }
   private def minLength(xml: Node): String = {
-    retrieveFacetValueFromRestrictionBase(xml, Facet.minLength)
+    retrieveFacetValueFromRestrictionBase(xml, "minLength")
   }
   private def pattern(xml: Node): Seq[String] = {
     // Patterns are OR'd locally, AND'd remotely
-    val res = retrieveFacetValuesFromRestrictionBase(xml, Facet.pattern).map(p => p)
+    val res = retrieveFacetValuesFromRestrictionBase(xml, "pattern").map(p => p)
     res
   }
   private def totalDigits(xml: Node): String = {
-    retrieveFacetValueFromRestrictionBase(xml, Facet.totalDigits)
+    retrieveFacetValueFromRestrictionBase(xml, "totalDigits")
   }
   private def whitespace(xml: Node): String = {
-    retrieveFacetValueFromRestrictionBase(xml, Facet.whiteSpace)
+    retrieveFacetValueFromRestrictionBase(xml, "whiteSpace")
   }
 
   final lazy val localPatternValue: String = {
@@ -197,14 +197,14 @@ trait Facets { self: Restriction =>
     }.isDefined
 
   final lazy val patternValues: Seq[FacetPattern] = {
-    val valuesRemapped: Seq[FacetPattern] = combinedBaseFacets.collect { case f: FacetPattern =>
+    val values: Seq[FacetPattern] = combinedBaseFacets.collect { case f: FacetPattern =>
       f
     }
     (primType, tunable.invalidRestrictionPolicy) match {
       case (PrimType.String, _) =>
-        valuesRemapped
+        values
       case (_, InvalidRestrictionPolicy.Validate) =>
-        valuesRemapped
+        values
       case (_, InvalidRestrictionPolicy.Error) =>
         SDE(
           "Pattern restriction is only allowed to be applied to string and types derived from string."
@@ -220,45 +220,57 @@ trait Facets { self: Restriction =>
     combinedBaseFacets
       .collectFirst { case f: FacetLength => f }
       .map(f => new java.math.BigDecimal(f.bigIntValue))
-      .getOrElse(SDE("The length facet was not found."))
+      .getOrElse(Assert.usageError("The length facet not found; check hasLength first."))
   final lazy val minLengthValue: java.math.BigDecimal =
     combinedBaseFacets
       .collectFirst { case f: FacetMinLength => f }
       .map(f => new java.math.BigDecimal(f.bigIntValue))
-      .getOrElse(SDE("The minLength facet was not found."))
+      .getOrElse(Assert.usageError("The minLength facet not found; check hasMinLength first."))
   final lazy val maxLengthValue: java.math.BigDecimal =
     combinedBaseFacets
       .collectFirst { case f: FacetMaxLength => f }
       .map(f => new java.math.BigDecimal(f.bigIntValue))
-      .getOrElse(SDE("The maxLength facet was not found."))
+      .getOrElse(Assert.usageError("The maxLength facet not found; check hasMaxLength first."))
   final lazy val minInclusiveValue: java.math.BigDecimal =
     combinedBaseFacets
       .collectFirst { case f: FacetMinInclusive => f }
       .map(_.bigDecimalValue)
-      .getOrElse(SDE("The minInclusive facet was not found."))
+      .getOrElse(
+        Assert.usageError("The minInclusive facet not found; check hasMinInclusive first.")
+      )
   final lazy val maxInclusiveValue: java.math.BigDecimal =
     combinedBaseFacets
       .collectFirst { case f: FacetMaxInclusive => f }
       .map(_.bigDecimalValue)
-      .getOrElse(SDE("The maxInclusive facet was not found."))
+      .getOrElse(
+        Assert.usageError("The maxInclusive facet not found; check hasMaxInclusive first.")
+      )
   final lazy val minExclusiveValue: java.math.BigDecimal =
     combinedBaseFacets
       .collectFirst { case f: FacetMinExclusive => f }
       .map(_.bigDecimalValue)
-      .getOrElse(SDE("The minExclusive facet was not found."))
+      .getOrElse(
+        Assert.usageError("The minExclusive facet not found; check hasMinExclusive first.")
+      )
   final lazy val maxExclusiveValue: java.math.BigDecimal =
     combinedBaseFacets
       .collectFirst { case f: FacetMaxExclusive => f }
       .map(_.bigDecimalValue)
-      .getOrElse(SDE("The maxExclusive facet was not found."))
+      .getOrElse(
+        Assert.usageError("The maxExclusive facet not found; check hasMaxExclusive first.")
+      )
   final lazy val totalDigitsValue: java.math.BigDecimal =
     combinedBaseFacets
       .collectFirst { case f: FacetTotalDigits => f }
       .map(f => new java.math.BigDecimal(f.bigIntValue))
-      .getOrElse(SDE("The totalDigits facet was not found."))
+      .getOrElse(
+        Assert.usageError("The totalDigits facet not found; check hasTotalDigits first.")
+      )
   final lazy val fractionDigitsValue: java.math.BigDecimal =
     combinedBaseFacets
       .collectFirst { case f: FacetFractionDigits => f }
       .map(f => new java.math.BigDecimal(f.bigIntValue))
-      .getOrElse(SDE("The fractionDigits facet was not found."))
+      .getOrElse(
+        Assert.usageError("The fractionDigits facet not found; check hasFractionDigits first.")
+      )
 }

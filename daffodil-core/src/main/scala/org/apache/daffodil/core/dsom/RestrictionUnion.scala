@@ -17,13 +17,10 @@
 
 package org.apache.daffodil.core.dsom
 
-import java.math.BigDecimal as JBigDecimal
-import java.math.BigInteger as JBigInt
 import scala.collection.mutable.Queue
 import scala.xml.Node
 
 import org.apache.daffodil.lib.exceptions.Assert
-import org.apache.daffodil.lib.exceptions.ThrowsSDE
 import org.apache.daffodil.lib.xml.QName
 import org.apache.daffodil.lib.xml.RefQName
 import org.apache.daffodil.runtime1.dpath.NodeInfo
@@ -45,160 +42,7 @@ object Restriction {
 final class Restriction private (xmlArg: Node, val simpleTypeDef: SimpleTypeDefBase)
   extends SchemaComponentImpl(xmlArg, simpleTypeDef)
   with Facets
-  with NestingLexicalMixin
-  with TypeChecks {
-
-  private def checkValueSpaceFacetRange(
-    localFacet: java.math.BigDecimal,
-    facetType: Facet.Type
-  ): Unit = {
-    // Necessary for min/max Inclusive/Exclusive Facets
-    facetType match {
-      case Facet.maxExclusive | Facet.maxInclusive | Facet.minExclusive | Facet.minInclusive |
-          Facet.enumeration => {
-        // Here we're just doing range checking for the
-        // specified primitive type
-        primType match {
-          case PrimType.Int => {
-            if (!isInIntRange(localFacet)) {
-              SDE(
-                "%s facet value (%s) was found to be outside of Int range.",
-                facetType,
-                localFacet
-              )
-            }
-          }
-          case PrimType.Byte => {
-            if (!isInByteRange(localFacet)) {
-              SDE(
-                "%s facet value (%s) was found to be outside of Byte range.",
-                facetType,
-                localFacet
-              )
-            }
-          }
-          case PrimType.Short => {
-            if (!isInShortRange(localFacet)) {
-              SDE(
-                "%s facet value (%s) was found to be outside of Short range.",
-                facetType,
-                localFacet
-              )
-            }
-          }
-          case PrimType.Long => {
-            if (!isInLongRange(localFacet)) {
-              SDE(
-                "%s facet value (%s) was found to be outside of Long range.",
-                facetType,
-                localFacet
-              )
-            }
-          }
-          case PrimType.Integer => {
-            // Unbounded integer
-            if (!isInIntegerRange(localFacet)) {
-              SDE(
-                "%s facet value (%s) was found to be outside of Integer range.",
-                facetType,
-                localFacet
-              )
-            }
-          }
-          case PrimType.UnsignedInt => {
-            if (!isInUnsignedIntRange(localFacet)) {
-              SDE(
-                "%s facet value (%s) was found to be outside of unsigned int range.",
-                facetType,
-                localFacet
-              )
-            }
-          }
-          case PrimType.UnsignedByte => {
-            if (!isInUnsignedByteRange(localFacet)) {
-              SDE(
-                "%s facet value (%s) was found to be outside of unsigned byte range.",
-                facetType,
-                localFacet
-              )
-            }
-          }
-          case PrimType.UnsignedShort => {
-            if (!isInUnsignedShortRange(localFacet)) {
-              SDE(
-                "%s facet value (%s) was found to be outside of unsigned short range.",
-                facetType,
-                localFacet
-              )
-            }
-          }
-          case PrimType.UnsignedLong => {
-            if (!isInUnsignedLongRange(localFacet)) {
-              SDE(
-                "%s facet value (%s) was found to be outside of unsigned long range.",
-                facetType,
-                localFacet
-              )
-            }
-          }
-          case PrimType.Double => {
-            if (!isInDoubleRange(localFacet)) {
-              SDE(
-                "%s facet value (%s) was found to be outside of Double range.",
-                facetType,
-                localFacet
-              )
-            }
-          }
-          case PrimType.Float => {
-            if (!isInFloatRange(localFacet)) {
-              SDE(
-                "%s facet value (%s) was found to be outside of Float range.",
-                facetType,
-                localFacet
-              )
-            }
-          }
-          case PrimType.NonNegativeInteger => {
-            // Unsigned Unbounded Integer
-            if (!isInNonNegativeIntegerRange(localFacet)) {
-              SDE(
-                "%s facet value (%s) was found to be outside of NonNegativeInteger range.",
-                facetType,
-                localFacet
-              )
-            }
-          }
-          case PrimType.Decimal => {
-            /* Nothing to do here */
-          }
-          case PrimType.DateTime => {
-            /* Nothing to do here */
-          }
-          case PrimType.Date => {
-            /* Nothing to do here */
-          }
-          case PrimType.Time => {
-            /* Nothing to do here */
-          }
-          case PrimType.Boolean => notYetImplemented("checkValueSpaceFacetRange - Boolean")
-          case PrimType.HexBinary => {
-            /* Nothing to do here */
-          }
-          case PrimType.String => {
-            /* Nothing to do here */
-          }
-          case _ =>
-            Assert.usageError(
-              "checkValueSpaceFacetRange - Unrecognized primitive type: " + primType.name
-            )
-        }
-      }
-      case _ => {
-        /* Nothing to do */
-      }
-    }
-  }
+  with NestingLexicalMixin {
 
   protected[dsom] override def initialize() = {
     super.initialize()
@@ -268,10 +112,10 @@ final class Restriction private (xmlArg: Node, val simpleTypeDef: SimpleTypeDefB
 
   lazy val localBaseFacets: ElemFacets = {
     // val not var - it's a mutable collection
-    val myFacets: Queue[FacetOrdered] = Queue.empty[FacetOrdered]
+    val myFacets: Queue[Facet] = Queue.empty[Facet]
 
     if (localPatternValue.nonEmpty)
-      myFacets.enqueue(new FacetPattern(localPatternValue))
+      myFacets.enqueue(new FacetPattern(localPatternValue, this))
     if (localLengthValue.nonEmpty)
       myFacets.enqueue(new FacetLength(localLengthValue, this))
     if (localMinLengthValue.nonEmpty)
@@ -280,22 +124,18 @@ final class Restriction private (xmlArg: Node, val simpleTypeDef: SimpleTypeDefB
       myFacets.enqueue(new FacetMaxLength(localMaxLengthValue, this))
     if (localMinInclusiveValue.nonEmpty) {
       val facet = new FacetMinInclusive(localMinInclusiveValue, primType, this)
-      checkValueSpaceFacetRange(facet.bigDecimalValue, Facet.minInclusive)
       myFacets.enqueue(facet)
     }
     if (localMaxInclusiveValue.nonEmpty) {
       val facet = new FacetMaxInclusive(localMaxInclusiveValue, primType, this)
-      checkValueSpaceFacetRange(facet.bigDecimalValue, Facet.maxInclusive)
       myFacets.enqueue(facet)
     }
     if (localMinExclusiveValue.nonEmpty) {
       val facet = new FacetMinExclusive(localMinExclusiveValue, primType, this)
-      checkValueSpaceFacetRange(facet.bigDecimalValue, Facet.minExclusive)
       myFacets.enqueue(facet)
     }
     if (localMaxExclusiveValue.nonEmpty) {
       val facet = new FacetMaxExclusive(localMaxExclusiveValue, primType, this)
-      checkValueSpaceFacetRange(facet.bigDecimalValue, Facet.maxExclusive)
       myFacets.enqueue(facet)
     }
     if (localTotalDigitsValue.nonEmpty)
@@ -303,13 +143,13 @@ final class Restriction private (xmlArg: Node, val simpleTypeDef: SimpleTypeDefB
     if (localFractionDigitsValue.nonEmpty)
       myFacets.enqueue(new FacetFractionDigits(localFractionDigitsValue, this))
     if (localEnumerationValue.nonEmpty)
-      myFacets.enqueue(new FacetEnumeration(localEnumerationValue))
+      myFacets.enqueue(new FacetEnumeration(localEnumerationValue, this))
 
     myFacets.toSeq
   }
 
   final lazy val combinedBaseFacets: ElemFacets = {
-    val combined: Queue[FacetOrdered] = Queue.empty
+    val combined: Queue[Facet] = Queue.empty
 
     if (hasEnumeration) {
       val lValue = localBaseFacets.collectFirst { case f: FacetEnumeration => f }
@@ -336,63 +176,63 @@ final class Restriction private (xmlArg: Node, val simpleTypeDef: SimpleTypeDefB
       val facets =
         localBaseFacets.collect { case f: FacetLength => f } ++
           remoteBaseFacets.collect { case f: FacetLength => f }
-      val narrowed = facets.reduce[FacetOrdered]((l, r) => l.narrow(r))
+      val narrowed = facets.reduce[Facet]((l, r) => l.narrow(r))
       combined.enqueue(narrowed)
     }
     if (hasMinLength) {
       val facets =
         localBaseFacets.collect { case f: FacetMinLength => f } ++
           remoteBaseFacets.collect { case f: FacetMinLength => f }
-      val narrowed = facets.reduce[FacetOrdered]((l, r) => l.narrow(r))
+      val narrowed = facets.reduce[Facet]((l, r) => l.narrow(r))
       combined.enqueue(narrowed)
     }
     if (hasMaxLength) {
       val facets =
         localBaseFacets.collect { case f: FacetMaxLength => f } ++
           remoteBaseFacets.collect { case f: FacetMaxLength => f }
-      val narrowed = facets.reduce[FacetOrdered]((l, r) => l.narrow(r))
+      val narrowed = facets.reduce[Facet]((l, r) => l.narrow(r))
       combined.enqueue(narrowed)
     }
     if (hasMinInclusive) {
       val facets =
         localBaseFacets.collect { case f: FacetMinInclusive => f } ++
           remoteBaseFacets.collect { case f: FacetMinInclusive => f }
-      val narrowed = facets.reduce[FacetOrdered]((l, r) => l.narrow(r))
+      val narrowed = facets.reduce[Facet]((l, r) => l.narrow(r))
       combined.enqueue(narrowed)
     }
     if (hasMaxInclusive) {
       val facets =
         localBaseFacets.collect { case f: FacetMaxInclusive => f } ++
           remoteBaseFacets.collect { case f: FacetMaxInclusive => f }
-      val narrowed = facets.reduce[FacetOrdered]((l, r) => l.narrow(r))
+      val narrowed = facets.reduce[Facet]((l, r) => l.narrow(r))
       combined.enqueue(narrowed)
     }
     if (hasMinExclusive) {
       val facets =
         localBaseFacets.collect { case f: FacetMinExclusive => f } ++
           remoteBaseFacets.collect { case f: FacetMinExclusive => f }
-      val narrowed = facets.reduce[FacetOrdered]((l, r) => l.narrow(r))
+      val narrowed = facets.reduce[Facet]((l, r) => l.narrow(r))
       combined.enqueue(narrowed)
     }
     if (hasMaxExclusive) {
       val facets =
         localBaseFacets.collect { case f: FacetMaxExclusive => f } ++
           remoteBaseFacets.collect { case f: FacetMaxExclusive => f }
-      val narrowed = facets.reduce[FacetOrdered]((l, r) => l.narrow(r))
+      val narrowed = facets.reduce[Facet]((l, r) => l.narrow(r))
       combined.enqueue(narrowed)
     }
     if (hasTotalDigits) {
       val facets =
         localBaseFacets.collect { case f: FacetTotalDigits => f } ++
           remoteBaseFacets.collect { case f: FacetTotalDigits => f }
-      val narrowed = facets.reduce[FacetOrdered]((l, r) => l.narrow(r))
+      val narrowed = facets.reduce[Facet]((l, r) => l.narrow(r))
       combined.enqueue(narrowed)
     }
     if (hasFractionDigits) {
       val facets =
         localBaseFacets.collect { case f: FacetFractionDigits => f } ++
           remoteBaseFacets.collect { case f: FacetFractionDigits => f }
-      val narrowed = facets.reduce[FacetOrdered]((l, r) => l.narrow(r))
+      val narrowed = facets.reduce[Facet]((l, r) => l.narrow(r))
       combined.enqueue(narrowed)
     }
 
@@ -492,117 +332,4 @@ final class Union private (val xmlArg: Node, simpleTypeDef: SimpleTypeDefBase)
     )
     directMemberTypes
   }
-}
-
-sealed trait TypeChecks { self: Restriction =>
-
-  protected def isNumInRange(num: JBigDecimal, min: JBigDecimal, max: JBigDecimal): Boolean = {
-    val checkMin = num.compareTo(min)
-    if (checkMin < 0) { return false } // num less than min
-    val checkMax = num.compareTo(max)
-    if (checkMax > 0) { return false } // num greater than max
-    true
-  }
-  protected def isInByteRange(value: JBigDecimal): Boolean = {
-    val min = new JBigDecimal(Byte.MinValue.toLong.toString())
-    val max = new JBigDecimal(Byte.MaxValue.toLong.toString())
-    isNumInRange(value, min, max)
-  }
-  protected def isInShortRange(value: JBigDecimal): Boolean = {
-    val min = new JBigDecimal(Short.MinValue.toLong.toString())
-    val max = new JBigDecimal(Short.MaxValue.toLong.toString())
-    isNumInRange(value, min, max)
-  }
-  protected def isInIntRange(value: JBigDecimal): Boolean = {
-    val min = new JBigDecimal(Int.MinValue.toString())
-    val max = new JBigDecimal(Int.MaxValue.toString())
-    isNumInRange(value, min, max)
-  }
-  protected def isInIntegerRange(value: JBigDecimal): Boolean = {
-    val min = new JBigDecimal(Int.MinValue.toString())
-    // Unbounded Integer
-    val checkMin = value.compareTo(min)
-    if (checkMin < 0) { return false } // num less than min
-    true
-  }
-  protected def isInLongRange(value: JBigDecimal): Boolean = {
-    val min = new JBigDecimal(Long.MinValue.toString())
-    val max = new JBigDecimal(Long.MaxValue.toString())
-    isNumInRange(value, min, max)
-  }
-  protected def isInDoubleRange(value: JBigDecimal): Boolean = {
-    val min = new JBigDecimal(Double.MinValue.toString())
-    val max = new JBigDecimal(Double.MaxValue.toString())
-    isNumInRange(value, min, max)
-  }
-  protected def isInFloatRange(value: JBigDecimal): Boolean = {
-    val min = new JBigDecimal(Float.MinValue.toString())
-    val max = new JBigDecimal(Float.MaxValue.toString())
-    isNumInRange(value, min, max)
-  }
-
-  /**
-   * Note: all values are in decimal range.
-   *
-   * See:
-   * https://docs.oracle.com/javase/7/docs/api/java/math/BigDecimal.html
-   *
-   * Regarding MathContext.UNLIMITED:
-   *
-   * A MathContext object whose settings have the values required for unlimited precision arithmetic. The values of the settings are: precision=0 roundingMode=HALF_UP
-   *
-   * Where precision is defined as:
-   *
-   * The precision is the number of digits in the unscaled value.
-   *
-   * See https://docs.oracle.com/javase/7/docs/api/java/math/BigDecimal.html#precision()
-   *
-   * See http://stackoverflow.com/questions/35435691/bigdecimal-precision-and-scale
-   */
-  protected def isInDecimalRange(value: JBigDecimal): Boolean = {
-    true
-  }
-  protected def isInNegativeIntegerRange(value: JBigDecimal, context: ThrowsSDE): Boolean = {
-    // TODO: NegativeInteger not supported in DFDL v1.0
-    val min = new JBigDecimal(Int.MinValue.toString())
-    val isNegative = value.signum == -1
-    if (!isNegative) context.SDE("Expected a negative integer for this value.")
-    val checkMin = value.compareTo(min)
-    if (checkMin < 0)
-      context.SDE(
-        "Value (%s) was found to be more negative than allowed by Int.MinValue.",
-        value.intValue()
-      )
-    true
-  }
-  protected def isInNonNegativeIntegerRange(value: JBigDecimal): Boolean = {
-    // Should be treated as unsigned Integer (unbounded)
-    val isNegative = value.signum == -1
-    if (isNegative) return false
-    true
-  }
-  protected def isInUnsignedXXXRange(
-    value: JBigDecimal,
-    numBits: Int,
-    typeName: String
-  ): Boolean = {
-    Assert.usage(numBits <= 64, "isInUnsignedXXXRange: numBits must be <= 64.")
-    val max = new JBigDecimal(JBigInt.ONE.shiftLeft(numBits)).subtract(new JBigDecimal(1))
-    val isNegative = value.signum == -1
-    if (isNegative) return false
-    val checkMax = value.compareTo(max)
-    if (checkMax > 0) return false
-    true
-  }
-  protected def isInUnsignedLongRange(value: JBigDecimal): Boolean =
-    isInUnsignedXXXRange(value, 64, "ulong")
-
-  protected def isInUnsignedIntRange(value: JBigDecimal): Boolean =
-    isInUnsignedXXXRange(value, 32, "uint")
-
-  protected def isInUnsignedShortRange(value: JBigDecimal): Boolean =
-    isInUnsignedXXXRange(value, 16, "ushort")
-
-  protected def isInUnsignedByteRange(value: JBigDecimal): Boolean =
-    isInUnsignedXXXRange(value, 8, "ubyte")
 }

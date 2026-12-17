@@ -33,7 +33,9 @@ trait SimpleTypeRuntime1Mixin { self: SimpleTypeDefBase =>
         noPrefixNamespace,
         primType,
         noFacetChecks,
-        optRestriction.toSeq.flatMap { r => if (r.hasPattern) r.patternValues else Nil },
+        optRestriction.toSeq.flatMap { r =>
+          if (r.hasPattern) r.patternValues.map(_.regex) else Nil
+        },
         optRestriction.flatMap { r => toOpt(r.hasEnumeration, r.enumerationValues.get) },
         optRestriction.flatMap { r => toOpt(r.hasLength, r.lengthValue) },
         optRestriction.flatMap { r => toOpt(r.hasMinLength, r.minLengthValue) },

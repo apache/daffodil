@@ -4672,7 +4672,7 @@
 
     <tdml:document>5</tdml:document>
     <tdml:errors>
-      <tdml:error>maxInclusive facet value (2147483649) was found to be outside of Int range.</tdml:error>
+      <tdml:error>invalid maxInclusive facet restriction: Value '2147483649' is not a valid xs:int</tdml:error>
     </tdml:errors>
   </tdml:parserTestCase>
   
@@ -4687,7 +4687,7 @@
 
     <tdml:document>5</tdml:document>
     <tdml:errors>
-      <tdml:error>minInclusive facet value (-2147483649) was found to be outside of Int range.</tdml:error>
+      <tdml:error>invalid minInclusive facet restriction: Value '-2147483649' is not a valid xs:int</tdml:error>
     </tdml:errors>
   </tdml:parserTestCase>
   
@@ -6186,7 +6186,7 @@
     model="minMaxInEx10" description="Section 5 - Facets - min/max In/Exclusive - DFDL-5-055R">
     <tdml:document>5</tdml:document>
     <tdml:errors>
-      <tdml:error>maxInclusive facet value (33000) was found to be outside of Short range</tdml:error>
+      <tdml:error>invalid maxInclusive facet restriction: Value '33000' is not a valid xs:short</tdml:error>
     </tdml:errors>
   </tdml:parserTestCase>
   
@@ -6265,17 +6265,15 @@
   <!--
     Test name: minMaxInEx15
     Schema: minMaxInExSchema 
-    Purpose: This test fails because the value of maxInclusive is not a valid int
+    Purpose: This test fails because the value of minInclusive is not a valid int
   -->
 
   <tdml:parserTestCase name="minMaxInEx15" root="mImE_e12"
     model="minMaxInExSchema" description="Section 5 - Facets - min/max In/Exclusive - DFDL-5-055R">
     <tdml:document>.75</tdml:document>
     <tdml:errors>
-      <tdml:error>Parse Error</tdml:error>
-      <tdml:error>Unable to parse</tdml:error>
-      <tdml:error>xs:int</tdml:error>
-      <tdml:error>.75</tdml:error>
+      <tdml:error>Schema Definition Error</tdml:error>
+      <tdml:error>invalid minInclusive facet restriction: Value '.5' is not a valid xs:int</tdml:error>
     </tdml:errors>
   </tdml:parserTestCase>
   
@@ -7765,5 +7763,58 @@
     </tdml:validationErrors>
   </tdml:parserTestCase>
 
+  <!--
+    Schema: integerLongBoundsFacetSchema
+    Purpose: xs:integer restricted to the range of a long must not cause an SDE.
+  -->
+  <tdml:defineSchema name="integerLongBoundsFacetSchema">
+    <xs:include schemaLocation="/org/apache/daffodil/xsd/DFDLGeneralFormat.dfdl.xsd"/>
+    <dfdl:format ref="tns:GeneralFormat" lengthKind="delimited" textNumberPattern="#"/>
+
+    <xs:element name="foo">
+      <xs:simpleType>
+        <xs:restriction base="xs:integer">
+          <xs:minInclusive value="-9223372036854775807"/>
+          <xs:maxInclusive value="9223372036854775807"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:element>
+  </tdml:defineSchema>
+
+  <tdml:parserTestCase name="integerLongBoundsMax" root="foo" validation="limited"
+                       model="integerLongBoundsFacetSchema"
+                       description="Section 5 - Facets - xs:integer with long min/maxInclusive, value at max">
+    <tdml:document>9223372036854775807</tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <foo>9223372036854775807</foo>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <tdml:parserTestCase name="integerLongBoundsMin" root="foo" validation="limited"
+                       model="integerLongBoundsFacetSchema"
+                       description="Section 5 - Facets - xs:integer with long min/maxInclusive, value at min">
+    <tdml:document>-9223372036854775807</tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <foo>-9223372036854775807</foo>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <tdml:parserTestCase name="integerLongBoundsOverMaxFail" root="foo" validation="limited"
+                       model="integerLongBoundsFacetSchema"
+                       description="Section 5 - Facets - xs:integer with long min/maxInclusive, value above max fails validation">
+    <tdml:document>9223372036854775808</tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <foo>9223372036854775808</foo>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+    <tdml:validationErrors>
+      <tdml:error>maxInclusive</tdml:error>
+    </tdml:validationErrors>
+  </tdml:parserTestCase>
 
 </tdml:testSuite>
