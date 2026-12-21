@@ -15,13 +15,46 @@
 
 name: PR Labeler
 on:
-- pull_request_target
-
+  workflow_run:
+    workflows: [ CI ]
+    types: [ requested ]
+permissions: {}
 jobs:
   pr-labeler:
+    if: github.event.workflow_run.event == 'pull_request'
     permissions:
       contents: read
       pull-requests: write
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+      - name: Find PR Number
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::bad head sha"; exit 1; }
+          PR=$(gh pr list -R "$REPO" --state open --search "$HEAD_SHA" \
+                 --json number,headRefOid \
+                 --jq ".[] | select(.headRefOid == \"$HEAD_SHA\") | .number" | head -n1)
+          echo "number=$PR" >> "$GITHUB_OUTPUT"
+
+      - name: Label PR
+        if: steps.pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          # SECURITY: HEAD_BRANCH is controlled by the author of the pull
+          # request and could contain malicious shell metacharacters. Accessing
+          # the PR branch name should only be done via the quoted
+          # "$HEAD_BRANCH" variable, and should never be used as a glob pattern
+          # or passed to eval
+
+          # Scala Steward pull requests are created from branches named update/*.
+          if [[ "$HEAD_BRANCH" == update/* ]]; then
+            gh pr edit -R "$REPO" "$PR_NUMBER" --add-label dependencies
+          fi
