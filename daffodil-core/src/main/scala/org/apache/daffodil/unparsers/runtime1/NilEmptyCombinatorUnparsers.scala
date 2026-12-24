@@ -20,6 +20,7 @@ package org.apache.daffodil.unparsers.runtime1
 import org.apache.daffodil.lib.exceptions.Assert
 import org.apache.daffodil.lib.util.Maybe
 import org.apache.daffodil.runtime1.processors.ElementRuntimeData
+import org.apache.daffodil.runtime1.processors.SequenceRuntimeData
 import org.apache.daffodil.runtime1.processors.unparsers.*
 
 case class SimpleNilOrValueUnparser(
@@ -65,5 +66,52 @@ case class ComplexNilOrContentUnparser(
       nilUnparser.unparse1(state)
     else
       contentUnparser.unparse1(state)
+  }
+}
+
+case class EmptyOrValueUnparser(
+  ctxt: ElementRuntimeData,
+  emptyUnparser: Unparser,
+  valueUnparser: Unparser
+) extends CombinatorUnparser(ctxt) {
+
+  override val runtimeDependencies = Array()
+
+  override def childProcessors = Vector(emptyUnparser, valueUnparser)
+
+  def unparse(state: UState): Unit = {
+    Assert.invariant(Maybe.WithNulls.isDefined(state.currentInfosetNode))
+    val isEmpty =
+      if (ctxt.isComplexType) {
+        // Complex content is empty if the element has no children, so the next
+        // event is the end of this element. Resolving a child event needs the
+        // TRD of the first member of a sequence on the stack.
+        val first = ctxt.optComplexTypeModelGroupRuntimeData.get match {
+          case sq: SequenceRuntimeData => sq.groupMembers.headOption
+          case _ => None
+        }
+        first.foreach { state.pushTRD(_) }
+        val atEnd = state.inspect && state.inspectAccessor.isEnd
+        first.foreach { state.popTRD(_) }
+        atEnd
+      } else {
+        val inode = state.currentInfosetNode.asSimple
+        // The value of an element with dfdl:outputValueCalc may not be known yet,
+        // so those always use the value representation.
+        !ctxt.dpathElementCompileInfo.isOutputValueCalc && inode.hasValue &&
+        (inode.dataValue.getAnyRef match {
+          case s: String => s.isEmpty
+          case a: Array[Byte] => a.isEmpty
+          case _ => false
+        })
+      }
+    if (isEmpty) {
+      // The empty representation may write nothing at all.
+      if (!emptyUnparser.isEmpty) {
+        emptyUnparser.unparse1(state)
+      }
+    } else {
+      valueUnparser.unparse1(state)
+    }
   }
 }

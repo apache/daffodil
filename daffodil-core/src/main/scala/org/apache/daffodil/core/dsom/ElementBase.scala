@@ -93,6 +93,7 @@ trait ElementBase
   requiredEvaluationsIfActivated(if (hasFractionDigits) fractionDigits)
   requiredEvaluationsIfActivated(checkForAlignmentAmbiguity)
   requiredEvaluationsIfActivated(checkFloating)
+  requiredEvaluationsIfActivated(checkEmptyValueDelimiterPolicy)
   requiredEvaluationsIfActivated(minimizedScope)
 
   override def name: String
@@ -895,6 +896,7 @@ trait ElementBase
       // cause a nil value to be created.
       (isDefinedNilValue && (isSimpleType && (simpleType.primType =:= PrimType.String || simpleType.primType =:= PrimType.HexBinary) && !hasESNilValue)))
 
+  // True if there is a real delimiter and the policy puts it on an empty element.
   final lazy val hasEmptyValueInitiator =
     hasNonEmptyDelimiter(initiatorParseEv, emptyValueDelimiterPolicy, EVDP.Both, EVDP.Initiator)
   final lazy val hasEmptyValueTerminator = hasNonEmptyDelimiter(
@@ -947,6 +949,9 @@ trait ElementBase
           // because otherwise they always require some representation.
           // but this calculation is used by the isDefaultable predicate to decide
           // whether an element can have an empty rep so that it could be defaulted.
+          // TODO: DAFFODIL-115 Until value defaulting exists, an empty rep for these
+          // types changes nothing observable, so emptyValueDelimiterPolicy is not
+          // honored for them. Revisit once defaults can be applied.
           false
         }
       }
@@ -1409,6 +1414,35 @@ trait ElementBase
       case (_, _) =>
         this.subset((floating eq YesNo.No), "Property value floating='yes' is not supported.")
     }
+
+  private lazy val optionEVDP = findPropertyOption("emptyValueDelimiterPolicy")
+
+  /**
+   * Schema definition errors for dfdl:emptyValueDelimiterPolicy (DFDL spec
+   * section 12.2). The property is ignored for non-zero fixed-length elements.
+   */
+  private lazy val checkEmptyValueDelimiterPolicy: Unit = {
+    if (isRepresented && (hasInitiator || hasTerminator)) {
+      schemaDefinitionUnless(
+        optionEVDP.isDefined,
+        "dfdl:emptyValueDelimiterPolicy must be defined when dfdl:initiator or dfdl:terminator is not the empty string"
+      )
+      val policy = emptyValueDelimiterPolicy
+      schemaDefinitionWhen(
+        hasInitiator && !hasTerminator && policy == EVDP.Terminator && !isLengthAlwaysNonZero,
+        "dfdl:emptyValueDelimiterPolicy is 'terminator' but dfdl:terminator is the empty string"
+      )
+      schemaDefinitionWhen(
+        hasTerminator && !hasInitiator && policy == EVDP.Initiator && !isLengthAlwaysNonZero,
+        "dfdl:emptyValueDelimiterPolicy is 'initiator' but dfdl:initiator is the empty string"
+      )
+      schemaDefinitionWhen(
+        mustMatchNonZeroData && (policy == EVDP.None || policy == EVDP.Terminator) &&
+          !isLengthAlwaysNonZero,
+        "dfdl:emptyValueDelimiterPolicy must not be 'none' or 'terminator' when dfdl:initiatedContent is 'yes'"
+      )
+    }
+  }
 
   final lazy val quasiElementChildren: Seq[QuasiElementDeclBase] = {
     val res =

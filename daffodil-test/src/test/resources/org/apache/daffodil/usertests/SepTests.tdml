@@ -700,7 +700,7 @@
   </tdml:defineSchema>
 
   <tdml:parserTestCase name="test_sep_evdp_1" root="input" model="s7"
-    implementations="daffodil" roundTrip="onePass">
+    implementations="daffodil" roundTrip="twoPass">
     <tdml:document>
       <tdml:documentPart type="text" replaceDFDLEntities="true">John,(),Doe</tdml:documentPart>
     </tdml:document>
@@ -713,16 +713,10 @@
         </input>
       </tdml:dfdlInfoset>
     </tdml:infoset>
-    <tdml:warnings>
-      <tdml:warning>emptyValueDelimiterPolicyWarning</tdml:warning>
-      <tdml:warning>none</tdml:warning>
-      <tdml:warning>ignored</tdml:warning>
-      <tdml:warning>both</tdml:warning>
-    </tdml:warnings>
   </tdml:parserTestCase>
 
   <tdml:parserTestCase name="test_sep_evdp_2" root="input" model="s7"
-    implementations="daffodil">
+    implementations="daffodil" roundTrip="onePass">
     <tdml:document>
       <tdml:documentPart type="text" replaceDFDLEntities="true">John,,Doe</tdml:documentPart>
     </tdml:document>
@@ -735,6 +729,258 @@
         </input>
       </tdml:dfdlInfoset>
     </tdml:infoset>
+  </tdml:parserTestCase>
+
+
+  <tdml:defineSchema name="evdp_initiator" elementFormDefault="unqualified">
+
+    <xs:include schemaLocation="/org/apache/daffodil/xsd/DFDLGeneralFormat.dfdl.xsd"/>
+    <dfdl:format
+      ref="ex:GeneralFormat"
+      emptyValueDelimiterPolicy="initiator"
+      lengthKind="delimited"
+    />
+
+    <xs:element name="input">
+      <xs:complexType>
+        <xs:sequence dfdl:separator="," dfdl:separatorPosition="infix">
+          <xs:element name="FirstName" type="xs:string"/>
+          <xs:element name="MiddleName" type="xs:string"
+            dfdl:initiator="(" dfdl:terminator=")"/>
+          <xs:element name="LastName" type="xs:string"/>
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+  </tdml:defineSchema>
+
+  <tdml:defineSchema name="evdp_terminator" elementFormDefault="unqualified">
+
+    <xs:include schemaLocation="/org/apache/daffodil/xsd/DFDLGeneralFormat.dfdl.xsd"/>
+    <dfdl:format
+      ref="ex:GeneralFormat"
+      emptyValueDelimiterPolicy="terminator"
+      lengthKind="delimited"
+    />
+
+    <xs:element name="input">
+      <xs:complexType>
+        <xs:sequence dfdl:separator="," dfdl:separatorPosition="infix">
+          <xs:element name="FirstName" type="xs:string"/>
+          <xs:element name="MiddleName" type="xs:string"
+            dfdl:initiator="(" dfdl:terminator=")"/>
+          <xs:element name="LastName" type="xs:string"/>
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+  </tdml:defineSchema>
+
+  <tdml:defineSchema name="evdp_none" elementFormDefault="unqualified">
+
+    <xs:include schemaLocation="/org/apache/daffodil/xsd/DFDLGeneralFormat.dfdl.xsd"/>
+    <dfdl:format
+      ref="ex:GeneralFormat"
+      emptyValueDelimiterPolicy="none"
+      lengthKind="delimited"
+    />
+
+    <xs:element name="input">
+      <xs:complexType>
+        <xs:sequence dfdl:separator="," dfdl:separatorPosition="infix">
+          <xs:element name="FirstName" type="xs:string"/>
+          <xs:element name="MiddleName" type="xs:string"
+            dfdl:initiator="(" dfdl:terminator=")"/>
+          <xs:element name="LastName" type="xs:string"/>
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+  </tdml:defineSchema>
+
+  <tdml:parserTestCase name="test_sep_evdp_initiator_empty" root="input" model="evdp_initiator"
+    implementations="daffodil" roundTrip="onePass">
+    <tdml:document>
+      <tdml:documentPart type="text">John,(,Doe</tdml:documentPart>
+    </tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <input>
+          <FirstName>John</FirstName>
+          <MiddleName></MiddleName>
+          <LastName>Doe</LastName>
+        </input>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <tdml:parserTestCase name="test_sep_evdp_initiator_empty_both" root="input" model="evdp_initiator"
+    implementations="daffodil" roundTrip="twoPass">
+    <tdml:document>
+      <tdml:documentPart type="text">John,(),Doe</tdml:documentPart>
+    </tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <input>
+          <FirstName>John</FirstName>
+          <MiddleName></MiddleName>
+          <LastName>Doe</LastName>
+        </input>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <tdml:parserTestCase name="test_sep_evdp_initiator_value" root="input" model="evdp_initiator"
+    implementations="daffodil" roundTrip="onePass">
+    <tdml:document>
+      <tdml:documentPart type="text">John,(Q),Doe</tdml:documentPart>
+    </tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <input>
+          <FirstName>John</FirstName>
+          <MiddleName>Q</MiddleName>
+          <LastName>Doe</LastName>
+        </input>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <tdml:parserTestCase name="test_sep_evdp_terminator_empty" root="input" model="evdp_terminator"
+    implementations="daffodil" roundTrip="onePass">
+    <tdml:document>
+      <tdml:documentPart type="text">John,),Doe</tdml:documentPart>
+    </tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <input>
+          <FirstName>John</FirstName>
+          <MiddleName></MiddleName>
+          <LastName>Doe</LastName>
+        </input>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <tdml:parserTestCase name="test_sep_evdp_terminator_empty_both" root="input" model="evdp_terminator"
+    implementations="daffodil" roundTrip="twoPass">
+    <tdml:document>
+      <tdml:documentPart type="text">John,(),Doe</tdml:documentPart>
+    </tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <input>
+          <FirstName>John</FirstName>
+          <MiddleName></MiddleName>
+          <LastName>Doe</LastName>
+        </input>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <tdml:parserTestCase name="test_sep_evdp_terminator_value" root="input" model="evdp_terminator"
+    implementations="daffodil" roundTrip="onePass">
+    <tdml:document>
+      <tdml:documentPart type="text">John,(Q),Doe</tdml:documentPart>
+    </tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <input>
+          <FirstName>John</FirstName>
+          <MiddleName>Q</MiddleName>
+          <LastName>Doe</LastName>
+        </input>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <tdml:parserTestCase name="test_sep_evdp_none_value" root="input" model="evdp_none"
+    implementations="daffodil" roundTrip="onePass">
+    <tdml:document>
+      <tdml:documentPart type="text">John,(Q),Doe</tdml:documentPart>
+    </tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <input>
+          <FirstName>John</FirstName>
+          <MiddleName>Q</MiddleName>
+          <LastName>Doe</LastName>
+        </input>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+
+  <tdml:defineSchema name="evdp_sde_terminator" elementFormDefault="unqualified">
+
+    <xs:include schemaLocation="/org/apache/daffodil/xsd/DFDLGeneralFormat.dfdl.xsd"/>
+    <dfdl:format ref="ex:GeneralFormat" lengthKind="delimited"/>
+
+    <xs:element name="input">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:element name="a" type="xs:string" dfdl:initiator="("
+            dfdl:emptyValueDelimiterPolicy="terminator"/>
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+  </tdml:defineSchema>
+
+  <tdml:parserTestCase name="test_evdp_sde_terminator" root="input" model="evdp_sde_terminator"
+    implementations="daffodil">
+    <tdml:document>x</tdml:document>
+    <tdml:errors>
+      <tdml:error>Schema Definition Error</tdml:error>
+      <tdml:error>emptyValueDelimiterPolicy</tdml:error>
+      <tdml:error>terminator</tdml:error>
+    </tdml:errors>
+  </tdml:parserTestCase>
+
+  <tdml:defineSchema name="evdp_sde_initiator" elementFormDefault="unqualified">
+
+    <xs:include schemaLocation="/org/apache/daffodil/xsd/DFDLGeneralFormat.dfdl.xsd"/>
+    <dfdl:format ref="ex:GeneralFormat" lengthKind="delimited"/>
+
+    <xs:element name="input">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:element name="a" type="xs:string" dfdl:terminator=")"
+            dfdl:emptyValueDelimiterPolicy="initiator"/>
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+  </tdml:defineSchema>
+
+  <tdml:parserTestCase name="test_evdp_sde_initiator" root="input" model="evdp_sde_initiator"
+    implementations="daffodil">
+    <tdml:document>x</tdml:document>
+    <tdml:errors>
+      <tdml:error>Schema Definition Error</tdml:error>
+      <tdml:error>emptyValueDelimiterPolicy</tdml:error>
+      <tdml:error>initiator</tdml:error>
+    </tdml:errors>
+  </tdml:parserTestCase>
+
+  <tdml:defineSchema name="evdp_sde_initiated" elementFormDefault="unqualified">
+
+    <xs:include schemaLocation="/org/apache/daffodil/xsd/DFDLGeneralFormat.dfdl.xsd"/>
+    <dfdl:format ref="ex:GeneralFormat" lengthKind="delimited"/>
+
+    <xs:element name="input">
+      <xs:complexType>
+        <xs:sequence dfdl:initiator="[" dfdl:initiatedContent="yes">
+          <xs:element name="a" type="xs:string" dfdl:initiator="(" dfdl:terminator=")"
+            dfdl:emptyValueDelimiterPolicy="none"/>
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+  </tdml:defineSchema>
+
+  <tdml:parserTestCase name="test_evdp_sde_initiated" root="input" model="evdp_sde_initiated"
+    implementations="daffodil">
+    <tdml:document>x</tdml:document>
+    <tdml:errors>
+      <tdml:error>Schema Definition Error</tdml:error>
+      <tdml:error>emptyValueDelimiterPolicy</tdml:error>
+      <tdml:error>initiatedContent</tdml:error>
+    </tdml:errors>
   </tdml:parserTestCase>
 
   <tdml:defineSchema name="s8" elementFormDefault="unqualified">
@@ -2903,6 +3149,183 @@
       <tdml:error>Parse Error</tdml:error>
       <tdml:error>must keep its separator</tdml:error>
     </tdml:errors>
+  </tdml:parserTestCase>
+
+  <tdml:defineSchema name="evdp_complex_none" elementFormDefault="unqualified">
+
+    <xs:include schemaLocation="/org/apache/daffodil/xsd/DFDLGeneralFormat.dfdl.xsd"/>
+    <dfdl:format
+      ref="ex:GeneralFormat"
+      emptyValueDelimiterPolicy="none"
+      lengthKind="delimited"
+    />
+
+    <xs:element name="input">
+      <xs:complexType>
+        <xs:sequence dfdl:separator="," dfdl:separatorPosition="infix">
+          <xs:element name="FirstName" type="xs:string"/>
+          <xs:element name="Middle" dfdl:initiator="(" dfdl:terminator=")">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="Name" type="xs:string" minOccurs="0"
+                  dfdl:occursCountKind="implicit"/>
+              </xs:sequence>
+            </xs:complexType>
+          </xs:element>
+          <xs:element name="LastName" type="xs:string"/>
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+  </tdml:defineSchema>
+
+  <tdml:defineSchema name="evdp_complex_initiator" elementFormDefault="unqualified">
+
+    <xs:include schemaLocation="/org/apache/daffodil/xsd/DFDLGeneralFormat.dfdl.xsd"/>
+    <dfdl:format
+      ref="ex:GeneralFormat"
+      emptyValueDelimiterPolicy="initiator"
+      lengthKind="delimited"
+    />
+
+    <xs:element name="input">
+      <xs:complexType>
+        <xs:sequence dfdl:separator="," dfdl:separatorPosition="infix">
+          <xs:element name="FirstName" type="xs:string"/>
+          <xs:element name="Middle" dfdl:initiator="(" dfdl:terminator=")">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="Name" type="xs:string" minOccurs="0"
+                  dfdl:occursCountKind="implicit"/>
+              </xs:sequence>
+            </xs:complexType>
+          </xs:element>
+          <xs:element name="LastName" type="xs:string"/>
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+  </tdml:defineSchema>
+
+  <tdml:defineSchema name="evdp_complex_terminator" elementFormDefault="unqualified">
+
+    <xs:include schemaLocation="/org/apache/daffodil/xsd/DFDLGeneralFormat.dfdl.xsd"/>
+    <dfdl:format
+      ref="ex:GeneralFormat"
+      emptyValueDelimiterPolicy="terminator"
+      lengthKind="delimited"
+    />
+
+    <xs:element name="input">
+      <xs:complexType>
+        <xs:sequence dfdl:separator="," dfdl:separatorPosition="infix">
+          <xs:element name="FirstName" type="xs:string"/>
+          <xs:element name="Middle" dfdl:initiator="(" dfdl:terminator=")">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="Name" type="xs:string" minOccurs="0"
+                  dfdl:occursCountKind="implicit"/>
+              </xs:sequence>
+            </xs:complexType>
+          </xs:element>
+          <xs:element name="LastName" type="xs:string"/>
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+  </tdml:defineSchema>
+
+  <tdml:parserTestCase name="test_sep_evdp_complex_none_empty" root="input" model="evdp_complex_none"
+    implementations="daffodil" roundTrip="onePass">
+    <tdml:document>
+      <tdml:documentPart type="text">John,,Doe</tdml:documentPart>
+    </tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <input>
+          <FirstName>John</FirstName>
+          <Middle/>
+          <LastName>Doe</LastName>
+        </input>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <tdml:parserTestCase name="test_sep_evdp_complex_none_value" root="input" model="evdp_complex_none"
+    implementations="daffodil" roundTrip="onePass">
+    <tdml:document>
+      <tdml:documentPart type="text">John,(Q),Doe</tdml:documentPart>
+    </tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <input>
+          <FirstName>John</FirstName>
+          <Middle><Name>Q</Name></Middle>
+          <LastName>Doe</LastName>
+        </input>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <tdml:parserTestCase name="test_sep_evdp_complex_initiator_empty" root="input" model="evdp_complex_initiator"
+    implementations="daffodil" roundTrip="onePass">
+    <tdml:document>
+      <tdml:documentPart type="text">John,(,Doe</tdml:documentPart>
+    </tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <input>
+          <FirstName>John</FirstName>
+          <Middle/>
+          <LastName>Doe</LastName>
+        </input>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <tdml:parserTestCase name="test_sep_evdp_complex_initiator_value" root="input" model="evdp_complex_initiator"
+    implementations="daffodil" roundTrip="onePass">
+    <tdml:document>
+      <tdml:documentPart type="text">John,(Q),Doe</tdml:documentPart>
+    </tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <input>
+          <FirstName>John</FirstName>
+          <Middle><Name>Q</Name></Middle>
+          <LastName>Doe</LastName>
+        </input>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <tdml:parserTestCase name="test_sep_evdp_complex_terminator_empty" root="input" model="evdp_complex_terminator"
+    implementations="daffodil" roundTrip="onePass">
+    <tdml:document>
+      <tdml:documentPart type="text">John,),Doe</tdml:documentPart>
+    </tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <input>
+          <FirstName>John</FirstName>
+          <Middle/>
+          <LastName>Doe</LastName>
+        </input>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <tdml:parserTestCase name="test_sep_evdp_complex_terminator_value" root="input" model="evdp_complex_terminator"
+    implementations="daffodil" roundTrip="onePass">
+    <tdml:document>
+      <tdml:documentPart type="text">John,(Q),Doe</tdml:documentPart>
+    </tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <input>
+          <FirstName>John</FirstName>
+          <Middle><Name>Q</Name></Middle>
+          <LastName>Doe</LastName>
+        </input>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
   </tdml:parserTestCase>
 
 </tdml:testSuite>

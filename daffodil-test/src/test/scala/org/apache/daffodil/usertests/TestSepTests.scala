@@ -20,7 +20,6 @@ package org.apache.daffodil.usertests
 import org.apache.daffodil.junit.tdml.TdmlSuite
 import org.apache.daffodil.junit.tdml.TdmlTests
 
-import org.junit.Ignore
 import org.junit.Test
 
 object TestSepTests extends TdmlSuite {
@@ -116,9 +115,25 @@ class TestSepTests extends TdmlTests {
   @Test def test_sep_absent_mid_optional_3 = test
   @Test def test_sep_absent_mid_optional_4 = test
 
-  // DAFFODIL-2205 - EmptyValueDelimiterPolicy only works with 'both'
+  // DAFFODIL-2205
   @Test def test_sep_evdp_1 = test
-  @Ignore @Test def test_sep_evdp_2 = test
+  @Test def test_sep_evdp_2 = test
+  @Test def test_sep_evdp_initiator_empty = test
+  @Test def test_sep_evdp_initiator_empty_both = test
+  @Test def test_sep_evdp_initiator_value = test
+  @Test def test_sep_evdp_terminator_empty = test
+  @Test def test_sep_evdp_terminator_empty_both = test
+  @Test def test_sep_evdp_terminator_value = test
+  @Test def test_sep_evdp_none_value = test
+  @Test def test_sep_evdp_complex_none_empty = test
+  @Test def test_sep_evdp_complex_none_value = test
+  @Test def test_sep_evdp_complex_initiator_empty = test
+  @Test def test_sep_evdp_complex_initiator_value = test
+  @Test def test_sep_evdp_complex_terminator_empty = test
+  @Test def test_sep_evdp_complex_terminator_value = test
+  @Test def test_evdp_sde_terminator = test
+  @Test def test_evdp_sde_initiator = test
+  @Test def test_evdp_sde_initiated = test
 
   // DAFFODIL-2791
   @Test def test_treatAsAbsent_occursIndex = test

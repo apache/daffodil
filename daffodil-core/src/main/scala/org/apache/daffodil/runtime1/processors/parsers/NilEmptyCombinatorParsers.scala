@@ -58,3 +58,91 @@ case class ComplexNilOrContentParser(
   emptyParser: Parser,
   contentParser: Parser
 ) extends NilOrValueParser(ctxt, emptyParser, contentParser)
+
+/**
+ * Tries the empty representation first, then the value one.
+ */
+case class EmptyOrValueParser(ctxt: TermRuntimeData, emptyParser: Parser, valueParser: Parser)
+  extends CombinatorParser(ctxt) {
+
+  override def childProcessors = Vector(emptyParser, valueParser)
+  override val runtimeDependencies = Array()
+
+  def parse(pstate: PState): Unit = {
+    pstate.withPointOfUncertainty("EmptyOrValueParser", ctxt) { pou =>
+      emptyParser.parse1(pstate)
+      if (pstate.processorStatus ne Success) {
+        pstate.resetToPointOfUncertainty(pou)
+        valueParser.parse1(pstate)
+      }
+    }
+  }
+}
+
+/**
+ * Parses an empty representation as defined by dfdl:emptyValueDelimiterPolicy.
+ * A delimiter is expected only if the policy allows it, the content must be
+ * zero length, and a delimiter the policy disallows must not be present.
+ * Otherwise it fails so the caller can try the value representation.
+ */
+case class EmptyRepParser(
+  ctxt: TermRuntimeData,
+  policy: String,
+  initiator: Option[Parser],
+  initiatorAllowed: Boolean,
+  content: Parser,
+  terminator: Option[Parser],
+  terminatorAllowed: Boolean
+) extends CombinatorParser(ctxt) {
+
+  override def childProcessors = (initiator.toVector :+ content) ++ terminator
+  override val runtimeDependencies = Array()
+
+  private def isPresent(pstate: PState, delimiter: Parser): Boolean = {
+    var found = false
+    pstate.withPointOfUncertainty("EmptyRepDisallowedDelimiter", ctxt) { pou =>
+      delimiter.parse1(pstate)
+      found = pstate.processorStatus eq Success
+      pstate.resetToPointOfUncertainty(pou)
+    }
+    found
+  }
+
+  def parse(pstate: PState): Unit = {
+    if (initiatorAllowed) {
+      initiator.foreach { _.parse1(pstate) }
+      if (pstate.processorStatus ne Success) {
+        return
+      }
+    } else if (initiator.exists { isPresent(pstate, _) }) {
+      PE(
+        pstate,
+        "dfdl:emptyValueDelimiterPolicy='%s' does not allow an initiator on an empty element, but one was found",
+        policy
+      )
+      return
+    }
+    val startBitPos = pstate.bitPos0b
+    content.parse1(pstate)
+    if (pstate.processorStatus ne Success) {
+      return
+    }
+    if (pstate.bitPos0b != startBitPos) {
+      PE(
+        pstate,
+        "dfdl:emptyValueDelimiterPolicy='%s' requires empty content, but the content was not empty",
+        policy
+      )
+      return
+    }
+    if (terminatorAllowed) {
+      terminator.foreach { _.parse1(pstate) }
+    } else if (terminator.exists { isPresent(pstate, _) }) {
+      PE(
+        pstate,
+        "dfdl:emptyValueDelimiterPolicy='%s' does not allow a terminator on an empty element, but one was found",
+        policy
+      )
+    }
+  }
+}

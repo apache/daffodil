@@ -9793,7 +9793,7 @@
     <xs:element name="nilled04">
       <xs:complexType>
         <xs:sequence>
-          <xs:element name="fields" nillable="true" dfdl:nilKind="literalValue" dfdl:nilValue="%ES;" dfdl:initiator="fields:" dfdl:nilValueDelimiterPolicy="none">
+          <xs:element name="fields" nillable="true" dfdl:nilKind="literalValue" dfdl:nilValue="%ES;" dfdl:initiator="fields:" dfdl:nilValueDelimiterPolicy="none" dfdl:emptyValueDelimiterPolicy="both">
             <xs:complexType>
               <xs:sequence>
                 <xs:element name="field" type="xs:int" dfdl:lengthKind="delimited" minOccurs="0" />
@@ -9808,7 +9808,7 @@
     <xs:element name="nilled05">
       <xs:complexType>
         <xs:sequence>
-          <xs:element name="fields" nillable="true" dfdl:nilKind="literalValue" dfdl:nilValue="%ES;" dfdl:initiator="fields:" dfdl:nilValueDelimiterPolicy="none">
+          <xs:element name="fields" nillable="true" dfdl:nilKind="literalValue" dfdl:nilValue="%ES;" dfdl:initiator="fields:" dfdl:nilValueDelimiterPolicy="none" dfdl:emptyValueDelimiterPolicy="both">
             <xs:complexType>
               <xs:sequence />
             </xs:complexType>
@@ -9821,7 +9821,7 @@
     <xs:element name="nilled06">
       <xs:complexType>
         <xs:sequence>
-          <xs:element name="fields" nillable="true" dfdl:nilKind="literalValue" dfdl:nilValue="%ES;" dfdl:initiator="fields:" dfdl:nilValueDelimiterPolicy="none">
+          <xs:element name="fields" nillable="true" dfdl:nilKind="literalValue" dfdl:nilValue="%ES;" dfdl:initiator="fields:" dfdl:nilValueDelimiterPolicy="none" dfdl:emptyValueDelimiterPolicy="both">
             <xs:complexType>
               <xs:sequence>
                 <xs:annotation>
