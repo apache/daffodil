@@ -51,7 +51,6 @@ trait ElementBaseGrammarMixin
   with ElementBaseRuntime1Mixin { self: ElementBase =>
 
   requiredEvaluationsIfActivated(checkPrefixedLengthElementDecl)
-  requiredEvaluationsIfActivated(checkDelimitedLengthEVDP)
 
   private val context = this
 
@@ -79,19 +78,6 @@ trait ElementBaseGrammarMixin
       case Pattern => true
       case Prefixed => true
       case _ => false
-    }
-  }
-
-  final lazy val checkDelimitedLengthEVDP: Unit = {
-    if (
-      (hasInitiator || hasTerminator)
-      && emptyValueDelimiterPolicy != EmptyValueDelimiterPolicy.Both
-    ) {
-      SDW(
-        WarnID.EmptyValueDelimiterPolicyWarning,
-        "dfdl:emptyValueDelimiterPolicy='%s' will be ignored as it's only implemented for 'both'",
-        emptyValueDelimiterPolicy
-      )
     }
   }
 
@@ -500,10 +486,44 @@ trait ElementBaseGrammarMixin
   }
 
   lazy val parsedValue = prod("parsedValue", isSimpleType) {
-    initiatorRegion ~
-      valueMTA ~
-      sharedSimpleParsedValue
+    emptyOrValue(
+      valueMTA ~ unsharedSimpleContent,
+      initiatorRegion ~ valueMTA ~ sharedSimpleParsedValue
+    )
   }
+
+  /**
+   * Adds the alternative empty representation, which is tried first, when
+   * dfdl:emptyValueDelimiterPolicy makes it differ from the value one.
+   */
+  private def emptyOrValue(content: => Gram, value: Gram): Gram = {
+    if (hasEmptyValueRepresentation) {
+      EmptyOrValue(
+        this,
+        initiatorRegion,
+        content,
+        terminatorRegion,
+        value
+      )
+    } else {
+      value
+    }
+  }
+
+  /**
+   * True if the empty representation of this element differs from the
+   * normal one because of dfdl:emptyValueDelimiterPolicy. An optional complex
+   * element with policy 'none' is not added to the infoset when empty, so it
+   * has no empty representation.
+   */
+  private lazy val hasEmptyValueRepresentation: Boolean =
+    isEmptyAnObservableConcept && (hasInitiator || hasTerminator) &&
+      emptyValueDelimiterPolicy != EmptyValueDelimiterPolicy.Both &&
+      !(isComplexType && (isOptional || isArray) &&
+        emptyValueDelimiterPolicy == EmptyValueDelimiterPolicy.None)
+
+  private lazy val unsharedSimpleContent =
+    captureLengthRegions(leftPadding, retrySimpleType(value), rightPadding ~ rightFill)
 
   /**
    * We share the schema compilation objects for the sharable part of simple values
@@ -1410,8 +1430,14 @@ trait ElementBaseGrammarMixin
 
   private lazy val complexContentSpecifiedLength =
     prod("complexContentSpecifiedLength", isComplexType) {
-      initiatorRegion ~ sharedComplexContentRegion
+      emptyOrValue(
+        unsharedComplexContent,
+        initiatorRegion ~ sharedComplexContentRegion
+      )
     }
+
+  private lazy val unsharedComplexContent =
+    captureLengthRegions(EmptyGram, complexContent, elementUnused)
 
   /**
    * We share the schema compilation objects for the sharable part of complex elements

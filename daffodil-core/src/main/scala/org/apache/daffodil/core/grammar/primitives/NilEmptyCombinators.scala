@@ -18,14 +18,18 @@
 package org.apache.daffodil.core.grammar.primitives
 
 import org.apache.daffodil.core.dsom.ElementBase
+import org.apache.daffodil.core.grammar.EmptyGram
 import org.apache.daffodil.core.grammar.Gram
 import org.apache.daffodil.core.grammar.Terminal
 import org.apache.daffodil.lib.exceptions.Assert
 import org.apache.daffodil.runtime1.infoset.InfosetBuilder
 import org.apache.daffodil.runtime1.infoset.NilOrContentInfosetBuilder
 import org.apache.daffodil.runtime1.processors.parsers.ComplexNilOrContentParser
+import org.apache.daffodil.runtime1.processors.parsers.EmptyOrValueParser
+import org.apache.daffodil.runtime1.processors.parsers.EmptyRepParser
 import org.apache.daffodil.runtime1.processors.parsers.SimpleNilOrValueParser
 import org.apache.daffodil.unparsers.runtime1.ComplexNilOrContentUnparser
+import org.apache.daffodil.unparsers.runtime1.EmptyOrValueUnparser
 import org.apache.daffodil.unparsers.runtime1.SimpleNilOrValueUnparser
 
 case class SimpleNilOrValue(ctxt: ElementBase, nilGram: Gram, valueGram: Gram)
@@ -65,4 +69,60 @@ case class ComplexNilOrContent(ctxt: ElementBase, nilGram: Gram, contentGram: Gr
   // known once the node exists, so this needs a real runtime check, not a
   // static pass-through.
   override lazy val builder: InfosetBuilder = NilOrContentInfosetBuilder(contentGram.builder)
+}
+
+/**
+ * An element whose empty representation uses different delimiters than
+ * its normal representation, per dfdl:emptyValueDelimiterPolicy. Grams that do
+ * not apply are empty.
+ */
+case class EmptyOrValue(
+  ctxt: ElementBase,
+  initiatorRegion: Gram,
+  contentGram: Gram,
+  terminatorRegion: Gram,
+  valueGram: Gram
+) extends Terminal(ctxt, true) {
+
+  // The empty form uses each delimiter only if the policy allows it.
+  private lazy val initiatorGram = {
+    if (ctxt.hasEmptyValueInitiator) {
+      initiatorRegion
+    } else {
+      EmptyGram
+    }
+  }
+  private lazy val terminatorGram = {
+    if (ctxt.hasEmptyValueTerminator) {
+      terminatorRegion
+    } else {
+      EmptyGram
+    }
+  }
+
+  private def opt(g: Gram) = if (g.isEmpty) None else Some(g.parser)
+
+  override lazy val parser = EmptyOrValueParser(
+    ctxt.erd,
+    EmptyRepParser(
+      ctxt.erd,
+      ctxt.emptyValueDelimiterPolicy.toString,
+      opt(initiatorRegion),
+      ctxt.hasEmptyValueInitiator,
+      contentGram.parser,
+      opt(terminatorRegion),
+      ctxt.hasEmptyValueTerminator
+    ),
+    valueGram.parser
+  )
+
+  override lazy val unparser = EmptyOrValueUnparser(
+    ctxt.erd,
+    (initiatorGram ~ contentGram ~ terminatorGram).unparser,
+    valueGram.unparser
+  )
+
+  // The empty and normal forms differ only in delimiters, so they build the
+  // same infoset content.
+  override lazy val builder: InfosetBuilder = valueGram.builder
 }
