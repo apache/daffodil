@@ -109,6 +109,102 @@
   </tdml:infoset>
  </tdml:parserTestCase>
 
+<tdml:defineSchema name="s_ul" elementFormDefault="unqualified">
+  <xs:include schemaLocation="/org/apache/daffodil/xsd/DFDLGeneralFormat.dfdl.xsd"/>
+  <dfdl:format ref="ex:GeneralFormat" lengthKind="delimited"/>
+
+  <!-- DAFFODIL-3097: unsignedLong values above Long.MaxValue in expressions -->
+  <xs:element name="ulAdd" type="xs:unsignedLong"
+    dfdl:inputValueCalc="{
+      xs:unsignedLong(9223372036854775808) + xs:unsignedLong(1)
+    }"/>
+  <xs:element name="ulToInteger" type="xs:integer"
+    dfdl:inputValueCalc="{ xs:integer(xs:unsignedLong(9223372036854775808)) }"/>
+  <xs:element name="ulToDecimal" type="xs:decimal"
+    dfdl:inputValueCalc="{
+      xs:decimal(xs:unsignedLong(18446744073709551615))
+    }"/>
+  <xs:element name="ulOverflow" type="xs:unsignedLong"
+    dfdl:inputValueCalc="{
+      xs:unsignedLong(18446744073709551615) + xs:unsignedLong(1)
+    }"/>
+  <xs:element name="ulToInt" type="xs:int"
+    dfdl:inputValueCalc="{ xs:int(xs:unsignedLong(9223372036854775808)) }"/>
+
+ </tdml:defineSchema>
+
+  <tdml:parserTestCase
+    name="unsignedLong_above_long_add"
+    root="ulAdd"
+    model="s_ul"
+    roundTrip="false"
+    description="Adding unsignedLongs above Long.MaxValue works.">
+    <tdml:document />
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <ulAdd xmlns="http://example.com">9223372036854775809</ulAdd>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <tdml:parserTestCase
+    name="unsignedLong_above_long_to_integer"
+    root="ulToInteger"
+    model="s_ul"
+    roundTrip="false"
+    description="Converting a large unsignedLong to integer works.">
+    <tdml:document />
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <ulToInteger xmlns="http://example.com">9223372036854775808</ulToInteger>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <tdml:parserTestCase
+    name="unsignedLong_max_to_decimal"
+    root="ulToDecimal"
+    model="s_ul"
+    roundTrip="false"
+    description="Converting the max unsignedLong to decimal works.">
+    <tdml:document />
+    <tdml:infoset>
+      <tdml:dfdlInfoset>
+        <ulToDecimal xmlns="http://example.com">18446744073709551615</ulToDecimal>
+      </tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+  <tdml:parserTestCase
+    name="unsignedLong_add_overflow"
+    root="ulOverflow"
+    model="s_ul"
+    roundTrip="false"
+    description="Overflowing an unsignedLong is an error on unsignedLong.">
+    <tdml:document />
+    <tdml:errors>
+      <tdml:error>Schema Definition Error</tdml:error>
+      <tdml:error>cannot convert</tdml:error>
+      <tdml:error>from Decimal type to UnsignedLong</tdml:error>
+      <tdml:error>out of range for type: xs:unsignedLong</tdml:error>
+    </tdml:errors>
+  </tdml:parserTestCase>
+
+  <tdml:parserTestCase
+    name="unsignedLong_to_int_out_of_range"
+    root="ulToInt"
+    model="s_ul"
+    roundTrip="false"
+    description="Narrowing a large unsignedLong to int is a range error.">
+    <tdml:document />
+    <tdml:errors>
+      <tdml:error>Schema Definition Error</tdml:error>
+      <tdml:error>cannot convert</tdml:error>
+      <tdml:error>from Decimal type to Long</tdml:error>
+      <tdml:error>out of range for type: xs:long</tdml:error>
+    </tdml:errors>
+  </tdml:parserTestCase>
+
 <tdml:defineSchema name="s2" elementFormDefault="unqualified">
   
   <xs:include schemaLocation="/org/apache/daffodil/xsd/DFDLGeneralFormat.dfdl.xsd"/>

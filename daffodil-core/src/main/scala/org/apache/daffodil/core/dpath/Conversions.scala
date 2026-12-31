@@ -192,19 +192,21 @@ object Conversion {
       case (UnsignedInt, Byte) => UnsignedIntToLong +: conversionOps(Long, tt, context)
       case (UnsignedInt, UnsignedByte) => UnsignedIntToLong +: conversionOps(Long, tt, context)
 
-      case (UnsignedLong, Decimal) => UnsignedLongToLong +: conversionOps(Long, tt, context)
-      case (UnsignedLong, Float) => UnsignedLongToLong +: conversionOps(Long, tt, context)
-      case (UnsignedLong, Integer) => UnsignedLongToLong +: conversionOps(Long, tt, context)
-      case (UnsignedLong, NonNegativeInteger) =>
-        UnsignedLongToLong +: conversionOps(Long, tt, context)
+      // UnsignedLong values can exceed Long.MaxValue, so these must not pass through Long
+      case (UnsignedLong, Decimal) => List(UnsignedLongToDecimal)
+      case (UnsignedLong, Integer) => List(UnsignedLongToInteger)
+      case (UnsignedLong, NonNegativeInteger) => List(UnsignedLongToNonNegativeInteger)
       case (UnsignedLong, Long) => List(UnsignedLongToLong)
-      case (UnsignedLong, Int) => UnsignedLongToLong +: conversionOps(Long, tt, context)
-      case (UnsignedLong, Short) => UnsignedLongToLong +: conversionOps(Long, tt, context)
+      case (UnsignedLong, Float) => UnsignedLongToDecimal +: conversionOps(Decimal, tt, context)
+      case (UnsignedLong, Int) => UnsignedLongToDecimal +: conversionOps(Decimal, tt, context)
+      case (UnsignedLong, UnsignedInt) =>
+        UnsignedLongToDecimal +: conversionOps(Decimal, tt, context)
+      case (UnsignedLong, Short) => UnsignedLongToDecimal +: conversionOps(Decimal, tt, context)
       case (UnsignedLong, UnsignedShort) =>
-        UnsignedLongToLong +: conversionOps(Long, tt, context)
-      case (UnsignedLong, Byte) => UnsignedLongToLong +: conversionOps(Long, tt, context)
+        UnsignedLongToDecimal +: conversionOps(Decimal, tt, context)
+      case (UnsignedLong, Byte) => UnsignedLongToDecimal +: conversionOps(Decimal, tt, context)
       case (UnsignedLong, UnsignedByte) =>
-        UnsignedLongToLong +: conversionOps(Long, tt, context)
+        UnsignedLongToDecimal +: conversionOps(Decimal, tt, context)
 
       case (ArrayIndex, Decimal) => ArrayIndexToLong +: conversionOps(Long, tt, context)
       case (ArrayIndex, Float) => ArrayIndexToLong +: conversionOps(Long, tt, context)
